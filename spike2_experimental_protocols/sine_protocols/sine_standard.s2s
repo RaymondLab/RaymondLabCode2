@@ -104,6 +104,7 @@ Func UpdateExpmtSettings%(item%)
                 DlgValue(11, -10.0);
                 DlgValue(14, 1);
             endif;
+            DlgValue(15, 3);
         case item% = 2 then
             if nTrainingBlocks_value% = 1 then
                 DlgValue(14, 0);
