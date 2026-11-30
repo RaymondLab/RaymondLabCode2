@@ -8,7 +8,7 @@ const rootpath$ := "C:/Users/Public/RaymondLabCode2/spike2_experimental_protocol
 FilePathSet(rootpath$, 0);
 
 ' These files are the same for ALL EXPERIMENTAL protocols
-#include "../utils/read_write_rig_params.s2s"
+#include "../utils/read_rig_params.s2s"
 #include "../utils/sampling_window_config.s2s"
 #include "../utils/unit_conversion_functions.s2s"
 

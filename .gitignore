@@ -7,3 +7,6 @@
 **/.pytest_cache
 **/.venv
 **/.vscode
+
+# Machine settings: the filled file belongs to one PC (the template is tracked)
+/machine_settings.txt

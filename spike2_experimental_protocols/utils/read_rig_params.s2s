@@ -1,0 +1,266 @@
+' ------------------------------------------------------------------------------
+' SCRIPT FOR READING RIG-SPECIFIC PARAMETERS FROM A TEXT FILE
+'
+' The "rig_settings.txt" file has one setting on each line:  name=value
+'   - spaces around "=" are permitted
+'   - an empty line, or a line that starts with "#", is ignored
+'   - the first "=" divides the name from the value
+'   - names are case sensitive, and each name occurs one time only
+'
+' Each setting goes into the script variable with the same name.
+' A script that includes this file must define rootpath$ before the #include.
+' ------------------------------------------------------------------------------
+
+' Path of the rig settings file
+var rigSettingsFile$ := rootpath$ + "/rig_settings.txt";
+
+' Initialize RigParams variables
+var drumVelocity2Voltage, drumVelocityOffsetInitial, drumVelocityOffset, drumPhaseActual, drumPosition2Voltage, drumPositionOffsetInitial;
+var chairVelocity2Voltage, chairVelocityOffsetInitial, chairVelocityOffset, chairPhaseActual, chairPosition2Voltage, chairPositionOffsetInitial;
+var HTPOScom_chScaling, HTPOScom_chOffset, HHPOScom_chScaling, HHPOScom_chOffset;
+var HTVELcom_chScaling, HTVELcom_chOffset, HHVELcom_chScaling, HHVELcom_chOffset;
+var htpos_chScaling, htpos_chOffset, hhpos_chScaling, hhpos_chOffset;
+var htvel_chScaling, htvel_chOffset, hhvel_chScaling, hhvel_chOffset;
+var hepos1_chScaling, hepos1_chOffset, hepos2_chScaling, hepos2_chOffset;
+var rigID$, rigparam_error%, voltageMax;
+
+' Initialize general toolbar-related variables
+var HHVELcom_port$, HTVELcom_port$, HHPOScom_port$, HTPOScom_port$, hhpos_port$, htpos_port$, hepos1_port$, hepos2_port$, hhvel_port$, htvel_port$;
+var TTL1_port$, TTL2_port$, TTL3_port$, TTL4_port$, TTL5_port$;
+
+' Table of the settings that LoadSettingsFile%() read from the file
+const maxRigSettings% := 200;
+var rigSetNames$[maxRigSettings%], rigSetValues$[maxRigSettings%];
+var nRigSettings%;
+
+
+'--------------------------------------------------------------------------------
+' READ THE FILE INTO THE TABLE
+'--------------------------------------------------------------------------------
+
+' Divides one line into a name and a value.
+' Returns 1 for a setting, 0 for an empty line or a comment, -1 for a bad line.
+Func ParseSettingLine%(line$, &name$, &value$)
+    var text$ := line$;
+    var eq%;
+    name$ := "";
+    value$ := "";
+    Trim(text$);
+    if Len(text$) = 0 then
+        return 0;
+    endif;
+    if Left$(text$, 1) = "#" then
+        return 0;
+    endif;
+    eq% := InStr(text$, "=");
+    if eq% < 2 then  '0 = no "=" in the line, 1 = no name before the "="
+        return -1;
+    endif;
+    name$ := Left$(text$, eq%-1);
+    value$ := Mid$(text$, eq%+1);
+    Trim(name$);
+    Trim(value$);
+    if Len(name$) = 0 then
+        return -1;
+    endif;
+    return 1;
+End
+
+' Returns the table index of a name, or -1 if the name is not in the table.
+Func FindRigSetting%(name$)
+    var i%;
+    for i% := 0 to nRigSettings%-1 do
+        if rigSetNames$[i%] = name$ then
+            return i%;
+        endif;
+    next;
+    return -1;
+End
+
+' Returns 1 if all of the text is one number, else 0.
+Func IsNumber%(text$)
+    var nCh%;
+    var x := Val(text$, nCh%);  'nCh% = number of characters that Val() used
+    return (nCh% > 0) and (nCh% = Len(text$));
+End
+
+' Reads the file into the table. A bad line or a name that occurs two times
+' sets rigparam_error% to 1.
+' Returns the number of settings, or a negative error code if the file did not open.
+Func LoadSettingsFile%(path$)
+    var fh%, prev%, n%, kind%, lineNum%;
+    var line$, name$, value$;
+    nRigSettings% := 0;
+
+    prev% := View();                'Remember the current view
+    fh% := FileOpen(path$, 8, 0);   'External text file, read only, no window
+    if fh% < 0 then
+        return fh%;
+    endif;
+
+    ReadSetup("", "");  'No separators: Read() gives one complete line
+    n% := Read(line$);
+    while n% >= 0 do    'A negative value is the end of the file
+        lineNum% += 1;
+        if n% = 0 then  'Empty line: do not use the text of the line before
+            line$ := "";
+        endif;
+        kind% := ParseSettingLine%(line$, name$, value$);
+        docase
+            case kind% = -1 then
+                rigparam_error% := 1;
+                PrintLog("[ERROR] Line %d is not a setting: %s\n", lineNum%, line$);
+            case (kind% = 1) and (FindRigSetting%(name$) >= 0) then
+                rigparam_error% := 1;
+                PrintLog("[ERROR] Line %d: the name \"%s\" occurs more than one time.\n", lineNum%, name$);
+            case (kind% = 1) and (nRigSettings% >= maxRigSettings%) then
+                rigparam_error% := 1;
+                PrintLog("[ERROR] Line %d: the file has more than %d settings.\n", lineNum%, maxRigSettings%);
+            case kind% = 1 then
+                rigSetNames$[nRigSettings%] := name$;
+                rigSetValues$[nRigSettings%] := value$;
+                nRigSettings% += 1;
+        endcase;
+        n% := Read(line$);
+    wend;
+
+    ReadSetup();   'Back to the standard separators (this setting is global)
+    FileClose();   'Close the external file
+    if prev% > 0 then
+        View(prev%);
+    endif;
+    return nRigSettings%;
+End
+
+
+'--------------------------------------------------------------------------------
+' GET ONE SETTING FROM THE TABLE
+' Each function sets rigparam_error% to 1 and writes to the Log if the setting
+' is missing, is empty, or has the wrong type.
+'--------------------------------------------------------------------------------
+
+' Returns a setting as text.
+Func RigText$(name$)
+    var i% := FindRigSetting%(name$);
+    if i% < 0 then
+        rigparam_error% := 1;
+        PrintLog("[ERROR] Setting \"%s\" is not in the file.\n", name$);
+        return "";
+    endif;
+    if Len(rigSetValues$[i%]) = 0 then
+        rigparam_error% := 1;
+        PrintLog("[ERROR] Setting \"%s\" has no value.\n", name$);
+        return "";
+    endif;
+    PrintLog("Setting \"%s\" loaded with value:  %s\n", name$, rigSetValues$[i%]);
+    return rigSetValues$[i%];
+End
+
+' Returns a setting as a real number.
+Func RigNum(name$)
+    var text$ := RigText$(name$);
+    if Len(text$) = 0 then  'RigText$() gave the error message
+        return 0;
+    endif;
+    if IsNumber%(text$) = 0 then
+        rigparam_error% := 1;
+        PrintLog("[ERROR] Setting \"%s\" must be a number, but it is: %s\n", name$, text$);
+        return 0;
+    endif;
+    return Val(text$);
+End
+
+' Returns a setting as a whole number (for the port numbers).
+Func RigInt%(name$)
+    var x := RigNum(name$);
+    if x <> Round(x) then
+        rigparam_error% := 1;
+        PrintLog("[ERROR] Setting \"%s\" must be a whole number, but it is: %g\n", name$, x);
+        return 0;
+    endif;
+    return Round(x);
+End
+
+
+'--------------------------------------------------------------------------------
+' LOAD ALL RIG PARAMETERS
+'--------------------------------------------------------------------------------
+Proc LoadRigParams()
+    PrintLog("Loading rig parameters from file (%s)...\n", rigSettingsFile$);
+    rigparam_error% := 0;
+
+    var n% := LoadSettingsFile%(rigSettingsFile$);
+    if n% < 0 then
+        Message("The rig settings file did not open:\n%s\n%s", rigSettingsFile$, Error$(n%));
+        Halt;
+    endif;
+
+    rigID$     := RigText$("rigID");      'Unique ID/Number of Rig
+    voltageMax := RigNum("voltageMax");   'Maximum voltage range set in Spike2 for the 1401
+
+    drumVelocity2Voltage      := RigNum("drumVelocity2Voltage");       'Drum velocity scaling converted to voltage
+    drumVelocityOffsetInitial := RigNum("drumVelocityOffsetInitial");  'Drum velocity offset converted to voltage (initial)
+    drumVelocityOffset        := drumVelocityOffsetInitial;            'Drum velocity offset (continuously updated)
+    drumPosition2Voltage      := RigNum("drumPosition2Voltage");       'Drum position scaling converted to voltage
+    drumPositionOffsetInitial := RigNum("drumPositionOffsetInitial");  'Drum position offset converted to voltage (initial)
+
+    chairVelocity2Voltage      := RigNum("chairVelocity2Voltage");       'Chair velocity scaling converted to voltage
+    chairVelocityOffsetInitial := RigNum("chairVelocityOffsetInitial");  'Chair velocity offset converted to voltage (initial)
+    chairVelocityOffset        := chairVelocityOffsetInitial;            'Chair velocity offset (continuously updated)
+    chairPosition2Voltage      := RigNum("chairPosition2Voltage");       'Chair position scaling converted to voltage
+    chairPositionOffsetInitial := RigNum("chairPositionOffsetInitial");  'Chair position offset converted to voltage (initial)
+
+    ' Displayed drum COMMAND channel signal scaling/offset
+    HTPOScom_chScaling := RigNum("HTPOScom_chScaling");  'Voltage to drum position (scaling)
+    HTPOScom_chOffset  := RigNum("HTPOScom_chOffset");   'Voltage to drum position (offset)
+    HTVELcom_chScaling := RigNum("HTVELcom_chScaling");  'Voltage to drum velocity (scaling)
+    HTVELcom_chOffset  := RigNum("HTVELcom_chOffset");   'Voltage to drum velocity (offset)
+
+    ' Displayed chair COMMAND channel signal scaling/offset
+    HHPOScom_chScaling := RigNum("HHPOScom_chScaling");  'Voltage to chair position (scaling)
+    HHPOScom_chOffset  := RigNum("HHPOScom_chOffset");   'Voltage to chair position (offset)
+    HHVELcom_chScaling := RigNum("HHVELcom_chScaling");  'Voltage to chair velocity (scaling)
+    HHVELcom_chOffset  := RigNum("HHVELcom_chOffset");   'Voltage to chair velocity (offset)
+
+    ' Displayed drum feedback channel signal scaling/offset
+    htpos_chScaling := RigNum("htpos_chScaling");  'Voltage to drum position (scaling)
+    htpos_chOffset  := RigNum("htpos_chOffset");   'Voltage to drum position (offset)
+    htvel_chScaling := RigNum("htvel_chScaling");  'Voltage to drum velocity (scaling)
+    htvel_chOffset  := RigNum("htvel_chOffset");   'Voltage to drum velocity (offset)
+
+    ' Displayed chair feedback channel signal scaling/offset
+    hhpos_chScaling := RigNum("hhpos_chScaling");  'Voltage to chair position (scaling)
+    hhpos_chOffset  := RigNum("hhpos_chOffset");   'Voltage to chair position (offset)
+    hhvel_chScaling := RigNum("hhvel_chScaling");  'Voltage to chair velocity (scaling)
+    hhvel_chOffset  := RigNum("hhvel_chOffset");   'Voltage to chair velocity (offset)
+
+    ' Displayed eye position channels 1 and 2 signal scaling/offset
+    hepos1_chScaling := RigNum("hepos1_chScaling");  'Voltage to eye position (scaling)
+    hepos1_chOffset  := RigNum("hepos1_chOffset");   'Voltage to eye position (offset)
+    hepos2_chScaling := RigNum("hepos2_chScaling");  'Voltage to eye position (scaling)
+    hepos2_chOffset  := RigNum("hepos2_chOffset");   'Voltage to eye position (offset)
+
+    ' Port numbers relative to their connection to the 1401
+    HHPOScom_port$ := RigText$("HHPOScom_port");
+    HTPOScom_port$ := RigText$("HTPOScom_port");
+    HHVELcom_port$ := RigText$("HHVELcom_port");
+    HTVELcom_port$ := RigText$("HTVELcom_port");
+    hhpos_port$    := RigText$("hhpos_port");
+    htpos_port$    := RigText$("htpos_port");
+    hepos1_port$   := RigText$("hepos1_port");
+    hepos2_port$   := RigText$("hepos2_port");
+    hhvel_port$    := RigText$("hhvel_port");
+    htvel_port$    := RigText$("htvel_port");
+    TTL1_port$     := RigText$("TTL1_port");
+    TTL2_port$     := RigText$("TTL2_port");
+    TTL3_port$     := RigText$("TTL3_port");
+    TTL4_port$     := RigText$("TTL4_port");
+    TTL5_port$     := RigText$("TTL5_port");
+
+    if rigparam_error% then
+        Message("Invalid rig settings were found in:\n%s\nPlease correct the values described in the Log and try again.", rigSettingsFile$);
+        Halt;
+    endif;
+
+    PrintLog("Loading of rig parameters from file is complete! (%d settings in the file)\n", n%);
+End
