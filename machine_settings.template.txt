@@ -47,16 +47,16 @@ hepos2_chScaling=
 hepos2_chOffset=
 
 # Port numbers relative to their connection to the 1401
-HHPOScom_port=
 HTPOScom_port=
-HHVELcom_port=
+HHPOScom_port=
 HTVELcom_port=
-hhpos_port=
+HHVELcom_port=
 htpos_port=
+hhpos_port=
+htvel_port=
+hhvel_port=
 hepos1_port=
 hepos2_port=
-hhvel_port=
-htvel_port=
 TTL1_port=
 TTL2_port=
 TTL3_port=

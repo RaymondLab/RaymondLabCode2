@@ -55,6 +55,8 @@ var htposIntError, hhposIntError;  'Cumulative (integral) error
 var prevBlockFlag%   := 0;  'Previous blockFlag% for transition detection
 var suspendUntil     := 0;  'Time until which driftFix should be suspended
 var lastDriftFixTime := 0;  'Time that last driftFix was executed
+var drumSeqAmp%, chairSeqAmp%;  'Drum/chair sequencer amplitude values at the last driftFix update
+var seqAmpKnown%     := 0;      '1 = the two values above are valid for the stimulus that runs now
 
 ' ToolbarIdle% global variables
 var nBlocks%, blockList$[1], blockLabelList$[1];
@@ -104,8 +106,26 @@ Func driftFix%()
     endif;
     lastDriftFixTime := currentTime;
 
-    var drumTempAmp := Int16ToAmp(SampleSeqVar(100), drumVelocity2Voltage);
-    var chairTempAmp := Int16ToAmp(SampleSeqVar(101), chairVelocity2Voltage);
+    ' Read the stimulus amplitudes that the sequencer outputs at this moment
+    var drumSeqAmpNow%  := SampleSeqVar(100);
+    var chairSeqAmpNow% := SampleSeqVar(101);
+
+    ' The measured mean is from the last period, but the expected mean is from the amplitudes of this moment.
+    ' If an amplitude changed since the last update, the stimulus changed in the last period and the error
+    ' is false. Then keep the offsets as they are, and wait one period.
+    if (seqAmpKnown% = 1) and ((drumSeqAmpNow% <> drumSeqAmp%) or (chairSeqAmpNow% <> chairSeqAmp%)) then
+        drumSeqAmp%  := drumSeqAmpNow%;
+        chairSeqAmp% := chairSeqAmpNow%;
+        suspendUntil := currentTime + chairPeriod;
+        PrintLog("Sample time: %.4f seconds | driftFix: stimulus amplitude changed, no update for one period\n", currentTime);
+        return 1;
+    endif;
+    drumSeqAmp%  := drumSeqAmpNow%;
+    chairSeqAmp% := chairSeqAmpNow%;
+    seqAmpKnown% := 1;
+
+    var drumTempAmp := Int16ToAmp(drumSeqAmpNow%, drumVelocity2Voltage);
+    var chairTempAmp := Int16ToAmp(chairSeqAmpNow%, chairVelocity2Voltage);
     var drumSinPosMean := (-1 * drumTempAmp / (2 * _pi * drumFreq)) * sin(drumPhase * (_pi / 180));
     var chairSinPosMean := (-1 * chairTempAmp / (2 * _pi * chairFreq)) * sin(chairPhase * (_pi / 180));
 
@@ -139,9 +159,11 @@ Func driftFix%()
     drumVelocityOffset  := drumVelocityOffsetInitial + drumVelocityOffsetCorrection;
     chairVelocityOffset := chairVelocityOffsetInitial + chairVelocityOffsetCorrection;
 
-    'PrintLog("Drum (P=%.5f,I=%.5f,T=%.5f) | Chair (P=%.5f,I=%.5f,T=%.5f)\n", 
-    '    htposProportionalError, htposIntegralError, drumVelocityOffsetCorrection,
-    '    hhposProportionalError, hhposIntegralError, chairVelocityOffsetCorrection);    
+'    ' Uncomment for debugging purposes only
+'    PrintLog("driftFix t=%.3f flag=%d V1=%d drumAmp=%.2f chairAmp=%.2f | htposErr=%.3f hhposErr=%.3f | drumCorr=%.3f chairCorr=%.3f\n",
+'        currentTime, blockFlag%, SampleSeqVar(1), drumTempAmp, chairTempAmp,
+'        htposCurrError, hhposCurrError,
+'        drumVelocityOffsetCorrection, chairVelocityOffsetCorrection);
 
     ' Update the sequencer variables with the corrected velocity offsets
     SetSequencerValues();
@@ -176,6 +198,7 @@ Func ToolbarIdle%()
             suspendUntil := MaxTime() + chairPeriod;
             htposIntError := 0;
             hhposIntError := 0;
+            seqAmpKnown% := 0;  'The amplitudes change at a block transition (driftFix reads them again after the pause)
             prevBlockFlag% := blockFlag%;
         endif;
         if blockFlag% = 0 then  'Check whether a block is not currently running
