@@ -140,7 +140,7 @@ Func ToolbarExpmtSettings%()
     var col1box% := 31;
     var col1width% := col1box% + 12;
     DlgText("Training type:", 4, 2);
-    DlgList(1, 20, "VORx2-GainUp|VORx1|VORx0-GainDown|VORD|OKR|Pretest-Only", 9, col1box%-9, 2);
+    DlgList(1, 20, "VORx2-GainUp|VORx1|VORx0-GainDown|VORD|OKR|Pretest-Only|NoStim-Dark|NoStim-Light", 9, col1box%-9, 2);
     DlgText("Number of train blocks:", 4, 3);
     DlgInteger(2, 11, 1, 99999, col1box%, 3, 0);
     DlgText("Train block duration (s):", 4, 4);

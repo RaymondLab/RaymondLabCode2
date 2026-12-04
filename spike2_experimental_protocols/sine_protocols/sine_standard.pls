@@ -202,12 +202,15 @@ TEST:   'P  MOVI   BlockFlg,1      ;Start TEST block   >TESTING
 
 ;-----------------------------------------------------------------------------
 ; TRAIN: training block (T)
+; TrainTyp 5 (Pretest-Only) has no TRAIN block
 ;-----------------------------------------------------------------------------
 TRAIN:  'T  BEQ    TrainTyp,0,VOR2ON ;Start TRAIN block >TRAINING
             BEQ    TrainTyp,1,VOR1ON ;Branch to VORx1 block >"
             BEQ    TrainTyp,2,VOR0ON ;Branch to VORx0 block >"
             BEQ    TrainTyp,3,VORDON ;Branch to VORD block >"
             BEQ    TrainTyp,4,OKRON ;Branch to OKR block >"
+            BEQ    TrainTyp,6,NSDON ;Branch to NoStim-Dark block >"
+            BEQ    TrainTyp,7,NSLON ;Branch to NoStim-Light block >"
             JUMP   IDLELOOP
 
 
@@ -364,6 +367,60 @@ OKR2:       OFFSET 0,DrumOff       ;Adjust drum cosine offset >"
             RATE   0,0             ;Stop chair cosine  >"
             MOVI   DrumTmp,0       ;Set drum amplitude to zero >"
             MOVI   ChairTmp,0      ;Set chair amplitude to zero >"
+            MOVI   BlockFlg,0      ;Set block as inactive >"
+            JUMP   TTL1OFF
+
+
+;-----------------------------------------------------------------------------
+; NoStim-Dark Block (Light off, no chair or drum stimulus)
+; The chair cosine runs with zero amplitude. It only counts the cycles.
+;-----------------------------------------------------------------------------
+NSDON:      MOVI   BlockFlg,1      ;Start NoStim-Dark block >NoStim-Dark
+            MOV    ChairCtr,NchairT ;Set number of cycles to run >"
+NSD0:       MOVI   DrumTmp,0       ;Set drum amplitude to zero >"
+            MOVI   ChairTmp,0      ;Set chair amplitude to zero >"
+            DIGOUT [.......0]      ;Ensure light is off >"
+            SZ     1,ChairTmp      ;Chair cosine with zero amplitude >"
+            OFFSET 1,ChairOff      ;Set cosine offset  >"
+            PHASE  1,ChairPhs      ;Set cosine relative phase >"
+            ANGLE  1,0             ;Set cosine angle   >"
+            RATE   1,ChairFrq      ;Set cosine frequency >"
+NSD1:       DAC    0,DrumOff       ;Adjust drum offset >"
+            OFFSET 1,ChairOff      ;Adjust chair offset >"
+            WAITC  1,NSD1          ;Wait for 0 phase   >"
+            DBNZ   ChairCtr,NSD1   ;Run cycles until counter hits zero >"
+            CLRC   1               ;Stop at 0 phase    >"
+NSD2:       DAC    0,DrumOff       ;Adjust drum offset >"
+            OFFSET 1,ChairOff      ;Adjust chair offset >"
+            WAITC  1,NSD2          ;Wait for end of cycle >"
+            RATE   1,0             ;Stop chair cosine  >"
+            MOVI   BlockFlg,0      ;Set block as inactive >"
+            JUMP   TTL1OFF
+
+
+;-----------------------------------------------------------------------------
+; NoStim-Light Block (Light on, no chair or drum stimulus)
+; The chair cosine runs with zero amplitude. It only counts the cycles.
+;-----------------------------------------------------------------------------
+NSLON:      MOVI   BlockFlg,1      ;Start NoStim-Light block >NoStim-Light
+            MOV    ChairCtr,NchairT ;Set number of cycles to run >"
+NSL0:       MOVI   DrumTmp,0       ;Set drum amplitude to zero >"
+            MOVI   ChairTmp,0      ;Set chair amplitude to zero >"
+            DIGOUT [.......1]      ;Turn on light      >"
+            SZ     1,ChairTmp      ;Chair cosine with zero amplitude >"
+            OFFSET 1,ChairOff      ;Set cosine offset  >"
+            PHASE  1,ChairPhs      ;Set cosine relative phase >"
+            ANGLE  1,0             ;Set cosine angle   >"
+            RATE   1,ChairFrq      ;Set cosine frequency >"
+NSL1:       DAC    0,DrumOff       ;Adjust drum offset >"
+            OFFSET 1,ChairOff      ;Adjust chair offset >"
+            WAITC  1,NSL1          ;Wait for 0 phase   >"
+            DBNZ   ChairCtr,NSL1   ;Run cycles until counter hits zero >"
+            CLRC   1               ;Stop at 0 phase    >"
+NSL2:       DAC    0,DrumOff       ;Adjust drum offset >"
+            OFFSET 1,ChairOff      ;Adjust chair offset >"
+            WAITC  1,NSL2          ;Wait for end of cycle >"
+            RATE   1,0             ;Stop chair cosine  >"
             MOVI   BlockFlg,0      ;Set block as inactive >"
             JUMP   TTL1OFF
 
