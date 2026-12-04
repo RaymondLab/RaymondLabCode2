@@ -4,17 +4,11 @@
 ' Contains variables/functions that are shared by all integrator protocols
 ' NOTE: Integrator scripts only work with motors in POSITION command mode
 ' ------------------------------------------------------------------------------
-' Define the parent directory all other paths will be relative to
-const rootpath$ := "C:/Users/Public/RaymondLabCode2/spike2_experimental_protocols";
-FilePathSet(rootpath$, 0);
 
 ' These files are the same for ALL EXPERIMENTAL protocols
-#include "../utils/read_write_rig_params.s2s"
+#include "../utils/read_rig_params.s2s"
 #include "../utils/sampling_window_config.s2s"
 #include "../utils/unit_conversion_functions.s2s"
-
-' Load rig-specific parameters from local-computer's registry
-LoadRigParams();
 
 ' Gap block parameters
 var gapDur := 5.0;  'Total duration (in seconds) of each gap block [default 5.0]

@@ -1,18 +1,27 @@
 ' ------------------------------------------------------------------------------
 ' SCRIPT FOR READING RIG-SPECIFIC PARAMETERS FROM A TEXT FILE
 '
-' The "rig_settings.txt" file has one setting on each line:  name=value
+' The "machine_settings.txt" file has one setting on each line:  name=value
 '   - spaces around "=" are permitted
 '   - an empty line, or a line that starts with "#", is ignored
 '   - the first "=" divides the name from the value
 '   - names are case sensitive, and each name occurs one time only
 '
 ' Each setting goes into the script variable with the same name.
-' A script that includes this file must define rootpath$ before the #include.
 ' ------------------------------------------------------------------------------
 
+' Define the parent directory all other paths will be relative to
+const rootpath$ := "C:/Users/Public/RaymondLabCode2/spike2_experimental_protocols";
+
 ' Path of the rig settings file
-var rigSettingsFile$ := rootpath$ + "/rig_settings.txt";
+var rigSettingsFile$ := rootpath$ + "/../machine_settings.txt";
+FilePathSet(rootpath$, 0);
+
+' Clear log
+var oldView% := View(LogHandle());  'Make the log the current view
+EditSelectAll();                    'Select all text in the log
+EditClear();                        'Clear the selected text
+View(oldView%);                     'Return to the previous view
 
 ' Initialize RigParams variables
 var drumVelocity2Voltage, drumVelocityOffsetInitial, drumVelocityOffset, drumPhaseActual, drumPosition2Voltage, drumPositionOffsetInitial;
@@ -32,6 +41,8 @@ var TTL1_port$, TTL2_port$, TTL3_port$, TTL4_port$, TTL5_port$;
 const maxRigSettings% := 200;
 var rigSetNames$[maxRigSettings%], rigSetValues$[maxRigSettings%];
 var nRigSettings%;
+
+LoadRigParams();
 
 
 '--------------------------------------------------------------------------------
@@ -259,6 +270,7 @@ Proc LoadRigParams()
 
     if rigparam_error% then
         Message("Invalid rig settings were found in:\n%s\nPlease correct the values described in the Log and try again.", rigSettingsFile$);
+        PrintLog("\n");
         Halt;
     endif;
 

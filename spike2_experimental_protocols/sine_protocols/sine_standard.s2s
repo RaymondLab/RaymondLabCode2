@@ -1,9 +1,6 @@
 ' ------------------------------------------------------------------------------
 ' SINE - STANDARD PROTOCOL (REQUIRES SPIKE2 VERSION 10)
 '
-' Values for local (rig-specific) variables are stored in the system registry: 
-' HKEY_CURRENT_USER\Software\CED\Spike2\RigParams
-' 
 ' ------------------------------------------------------------------------------
 
 ' Set the sequencer file to use for the protocol
@@ -15,12 +12,6 @@ const sequencerFile$ := "sine_protocols/sine_standard.pls";
 ' Compute number of sequencer steps for GAP1, GAP2, and GAP3 in the sequencer file
 var halfgapSeqSteps, gap1SeqSteps, gap2SeqSteps, gap3SeqSteps;  'Initialize sequencer file variables
 CalculateGapSeqSteps();
-  
-' Compute total experiment duration for settings window text information
-var textStepPeriod%, textMinutes%;
-var blockdurationTestGap      := gapDur + testBlockDuration;
-var blockdurationTestTrainGap := gapDur + testBlockDuration + gapDur + trainBlockDuration;
-var totalExperimentDuration   := (5.0 * blockdurationTestGap) + (1.0 * nTrainingBlocks% * blockdurationTestTrainGap);
 
 ' Initial block list generated from default parameter values
 GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
@@ -36,11 +27,6 @@ Proc WindowUpdate()
     ' None
 End
 
-Func ToolbarSineOn%()
-    ' TODO: Implement regular sine on button
-    return 1;
-end
-
 ' Initializes and enables our toolbar functions
 Proc ToolbarStartup()
     const initialDisabled%[] := {40}; 
@@ -50,7 +36,6 @@ Proc ToolbarStartup()
     ToolbarSet(2, "New File", ToolbarNewFile%);
     ToolbarSet(3, "File Comments", ToolbarFileComments%);
     ToolbarSet(5, "Expmt Settings", ToolbarExpmtSettings%);
-    'TODO: ToolbarSet(9, "Sine On", ToolbarSineOn%);
     ToolbarSet(40, "Run Expmt", ToolbarRunExpmt%);
     ToolbarEnable(initialDisabled%, 0); 
     Toolbar("", 231);

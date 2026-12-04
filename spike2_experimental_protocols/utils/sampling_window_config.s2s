@@ -4,7 +4,7 @@
 
 ' Sampling configuration parameters
 const sampleRate := 1000;  'Sequencer sample rate in Hz, MUST be the same value given in the sequencer file
-var sampleStepsize := 1/sampleRate;  'Sequencer sample rate step size in seconds
+var sampleStepsize := 1.0/sampleRate;  'Sequencer sample rate step size in seconds
 
 ' Define the standard channel layout for all protocols
 ' Note: 1401 ports start from 0 but Spike2 channels start from 1
@@ -25,6 +25,7 @@ var TTL4_ch% := 14;
 var TTL5_ch% := 15;
 var htposTalk_ch% := 16;
 var hhposTalk_ch% := 17;
+var nChannels% := 15;
 
 ' Initialize sampling window variable
 var sampling_window%;
@@ -36,6 +37,95 @@ var wavefile_error%;
 ' Initialize array to hold file comments
 var fileComments$[5];
 
+
+'--------------------------------------------------------------------------------
+' HELPERS
+'--------------------------------------------------------------------------------
+
+' Adds a channel number to a channel list, if the channel is in the window.
+Func AddToList$(list$, ch%)
+    docase
+        case ch% <= 0 then return list$;
+        case Len(list$) = 0 then return Str$(ch%);
+    endcase;
+    return list$ + "," + Str$(ch%);
+End
+
+' Sets the y range of a channel, if the channel is in the window.
+Proc SetYRange(ch%, low, high)
+    if ch% > 0 then
+        YRange(ch%, low, high);
+    endif;
+End
+
+' Returns the expression text for the source channel of a "from:NAME" setting.
+Func GetFromExpr$(name$)
+    docase
+        case name$ = "htpos"     then return "ch(" + Str$(htpos_ch%) + ")";
+        case name$ = "hhpos"     then return "ch(" + Str$(hhpos_ch%) + ")";
+        case name$ = "HTPOScom"  then return "ch(" + Str$(HTPOScom_ch%) + ")";
+        case name$ = "HHPOScom"  then return "ch(" + Str$(HHPOScom_ch%) + ")";
+        case name$ = "htposTalk" then return "rm(" + Str$(htposTalk_ch%) + ")";  'rm() reads a RealMark channel
+        case name$ = "hhposTalk" then return "rm(" + Str$(hhposTalk_ch%) + ")";
+    endcase;
+    return "";
+End
+
+' Returns 1 if all of the text is one whole number that is 0 or more, else 0
+Func IsValidPortNumber%(portStr$)
+    var nChar%;
+    var x := Val(portStr$, nChar%);  'nChar% = number of characters that Val() used
+    return (nChar% > 0) and (nChar% = Len(portStr$)) and (x >= 0) and (x = Round(x));
+End
+
+' Returns the kind of a port setting, and stops the script if the value has no valid form
+Func GetPortKind$(portStr$)
+    var portKind$, err$;
+    docase
+        case IsValidPortNumber%(portStr$) then
+            portKind$ := "number";
+        case portStr$ = "none" then
+            portKind$ := portStr$;
+        case (Left$(portStr$, 7) = "talker:") and (Len(portStr$) > 7) then
+            portKind$ := Left$(portStr$, 6);
+        case (Left$(portStr$, 5) = "from:") and (Len(portStr$) > 5) then
+            portKind$ := Left$(portStr$, 4);
+        else
+            err$ := Print$("[ERROR] Invalid port value: %s\n", portStr$);
+            PrintLog(err$);
+            Message(err$);
+            halt;
+    endcase;
+    return portKind$;
+End
+
+' Stops the script if the kind of a port setting is not kindStr$ (checkType$ "eq"), or if it is kindStr$ (checkType$ "neq")
+Proc CheckIfValidPortKind(portName$, portStr$, checkType$, kindStr$)
+    var err$;
+    docase
+        case checkType$ = "eq" then
+            if GetPortKind$(portStr$) <> kindStr$ then 
+                err$ := Print$("[ERROR] Port \"%s\" must be of kind \"%s\" but has invalid value: %s\n", portName$, kindStr$, portStr$); 
+                PrintLog(err$);
+                Message(err$);
+                halt; 
+            endif;
+        case checkType$ = "neq" then
+            if GetPortKind$(portStr$) = kindStr$ then 
+                err$ := Print$("[ERROR] Port \"%s\" can not be of kind \"%s\"\n", portName$, kindStr$); 
+                PrintLog(err$);
+                Message(err$);
+                halt; 
+            endif;
+        else
+            Message("CheckIfValidPortKind: unknown check type \"%s\"", checkType$);
+            halt;
+    endcase;
+End
+
+'--------------------------------------------------------------------------------
+' FILE COMMENTS AND OPTIONAL WAVEFORM
+'--------------------------------------------------------------------------------
 
 ' Sets the file comments into the .smrx/.smr file
 Proc SetFileComments()
@@ -63,21 +153,99 @@ Proc LoadWaveform()
     endif
 end
 
+
+'--------------------------------------------------------------------------------
+' ADD CHANNELS BY TYPE
+'--------------------------------------------------------------------------------
+
+' Adds a waveform channel on a 1401 port to the sampling configuration
 Proc AddWaveformChannel(channel%, port%, units$, scale, offset, title$, comment$)
-    SampleWaveform(channel%, port%, sampleRate, 1);
-    SampleCalibrate(channel%, units$, scale, offset);
+    var err% := SampleWaveform(channel%, port%, sampleRate, 1);
+    if err% = 0 then
+        err% := SampleCalibrate(channel%, units$, scale, offset);
+    endif;
     SampleTitle$(channel%, title$);
     SampleComment$(channel%, comment$);
+    if err% = 0 then
+        PrintLog("Waveform channel %d (%s) successfully added on port %d: \"%s\"\n", channel%, title$, port%, comment$);
+    else
+        PrintLog("[ERROR] Waveform channel %d (%s) on port %d: %s\n", channel%, title$, port%, Error$(err%));
+    endif;
 end
 
+' Adds a talker channel to the sampling configuration
 Proc AddTalkerChannel(channel%, port$, title$, comment$)
-    SampleTalker(channel%, port$, 0);
+    var err% := SampleTalker(channel%, port$, 0);
     SampleTitle$(channel%, title$);
     SampleComment$(channel%, comment$);
+    if err% = 0 then
+        PrintLog("Talker channel %d (%s) successfully added on port \"%s\": \"%s\"\n", channel%, title$, port$, comment$);
+    else
+        PrintLog("[ERROR] Talker channel %d (%s) on port \"%s\": %s\n", channel%, title$, port$, Error$(err%));
+    endif;
 end
+
+' Adds a virtual channel to the sampling configuration
+' If isVelocity% is 1, the channel gets the two processes that change position to velocity
+' Returns the channel number, or 0 if Spike2 did not make the channel
+Func AddVirtualChannel%(expr$, isVelocity%, units$, title$, comment$)
+    var err%;
+    var ch% := VirtualChan(0, "", 0, sampleStepsize);
+    if ch% <= 0 then
+        PrintLog("[ERROR] Virtual channel \"%s\" could not be made: %s\n", title$, Error$(ch%));
+        return 0;
+    endif;
+    err% := VirtualChan(ch%, expr$, 0, sampleStepsize);
+    if isVelocity% = 1 then
+        ChanProcessAdd(ch%, 1, 0.011);  'Smooth: the mean from 11 ms before to 11 ms after
+        ChanProcessAdd(ch%, 3, 0.003);  'Slope: units for each second, from 3 ms before to 3 ms after
+    endif;
+    ChanUnits$(ch%, units$);
+    ChanTitle$(ch%, title$);
+    ChanComment$(ch%, comment$);
+    if err% = 0 then
+        PrintLog("Virtual channel %d (%s) successfully made with expression: \"%s\"\n", ch%, title$, expr$);
+    else
+        PrintLog("[ERROR] Virtual channel %d (%s) could not be made with expression \"%s\": Error Code %d\n", ch%, title$, expr$, err%);
+    endif;
+    return ch%;
+end
+
+' Adds an event channel on a 1401 event port to the sampling configuration
+' Note type% of the event channel: 0=Falling edge (Event-), 1=Rising edge (Event+), 2=Both edges (Level)
+Proc AddEventChannel(channel%, port%, title$, comment$, type%)    
+    var err% := SampleEvent(channel%, port%, type%, sampleRate);
+    SampleTitle$(channel%, title$);
+    SampleComment$(channel%, comment$);
+    if err% = 0 then
+        PrintLog("Event channel %d (%s) successfully added on port %d\n", channel%, title$, port%);
+    else
+        PrintLog("[ERROR] Event channel %d (%s) on port %d: %s\n", channel%, title$, port%, Error$(err%));
+    endif;
+End
+
+
+'--------------------------------------------------------------------------------
+' MAKE THE SAMPLING WINDOW
+'--------------------------------------------------------------------------------
 
 ' Configures the sampling window channels, layout, appearance, etc.
 Proc WindowSetup()
+    var list$;
+
+    ' Ensure the ports have allowed values
+    CheckIfValidPortKind("htpos", htpos_port$, "neq", "none");     'htpos and hhpos are required for driftFix%()
+    CheckIfValidPortKind("hhpos", hhpos_port$, "neq", "none");
+    CheckIfValidPortKind("htvel", htvel_port$, "neq", "none");     'htvel and hhvel are required for analysis scripts
+    CheckIfValidPortKind("hhvel", hhvel_port$, "neq", "none");
+    CheckIfValidPortKind("hepos1", hepos1_port$, "eq", "number");  'hepos1 and hepos2 ports must be of kind "number"
+    CheckIfValidPortKind("hepos2", hepos2_port$, "eq", "number");
+    CheckIfValidPortKind("TTL1", TTL1_port$, "eq", "number");      'all TTL ports must be of kind "number"
+    CheckIfValidPortKind("TTL2", TTL2_port$, "eq", "number");
+    CheckIfValidPortKind("TTL3", TTL3_port$, "eq", "number");
+    CheckIfValidPortKind("TTL4", TTL4_port$, "eq", "number");
+    CheckIfValidPortKind("TTL5", TTL5_port$, "eq", "number");
+
     ' Set sampling configuration window to a standard state
     SampleClear();
 
@@ -85,229 +253,197 @@ Proc WindowSetup()
     var setseq_error% := SampleSequencer(sequencerFile$);
     if setseq_error% < 0 then
         Message("Sequencer file could not be set: %s", Error$(setseq_error%));
-        halt
-    endif
+        halt;
+    endif;
 
     SampleSeqCtrl(1, 1);  'Set seqencer jump control to control panel and script only
 
+    ' TODO: Implement compatibility with custom waveforms
     'LoadWaveform();
     'if wavefile_error% > -1 then
-    '    PlayWaveAdd("w", "wave", HHVELcom_port%, 0, 10000, HHVELcom_ch%, 0, waveFilePath$);
+    '    PlayWaveAdd("w", "wave", HHVELcom_port$, 0, 10000, HHVELcom_ch%, 0, waveFilePath$);
     '    PlayWaveCycles("w", 0);
-    'endif
+    'endif;
 
     ' Ch 1: HTVEL - Horizontal Target Velocity (Command from 1401 to drum)
-    if HTVELcom_port% >= 0 then 
-        AddWaveformChannel(HTVELcom_ch%, HTVELcom_port%, "deg/s", HTVELcom_chScaling, HTVELcom_chOffset, "HTVEL", "Velocity command signal sent from the 1401 to the drum");
-    endif
+    if GetPortKind$(HTVELcom_port$) = "number" then 
+        AddWaveformChannel(HTVELcom_ch%, Val(HTVELcom_port$), "deg/s", HTVELcom_chScaling, HTVELcom_chOffset, "HTVEL", "Velocity command signal sent from the 1401 to the drum");
+    endif;
 
     ' Ch 2: HHVEL - Horizontal Head Velocity (Command from 1401 to chair)
-    if HHVELcom_port% >= 0 then
-        AddWaveformChannel(HHVELcom_ch%, HHVELcom_port%, "deg/s", HHVELcom_chScaling, HHVELcom_chOffset, "HHVEL", "Velocity command signal sent from the 1401 to the chair");
-    endif
+    if GetPortKind$(HHVELcom_port$) = "number" then 
+        AddWaveformChannel(HHVELcom_ch%, Val(HHVELcom_port$), "deg/s", HHVELcom_chScaling, HHVELcom_chOffset, "HHVEL", "Velocity command signal sent from the 1401 to the chair");
+    endif;
 
     ' Ch 3: HTPOS - Drum Position for driftFix (Virtual Channel derived from htpos)
-    if HTPOScom_port% >= 0 then
-        AddWaveformChannel(HTPOScom_ch%, HTPOScom_port%, "deg", HTPOScom_chScaling, HTPOScom_chOffset, "HTPOS", "Position command signal sent from the 1401 to the drum");
-    endif
+    if GetPortKind$(HTPOScom_port$) = "number" then 
+        AddWaveformChannel(HTPOScom_ch%, Val(HTPOScom_port$), "deg", HTPOScom_chScaling, HTPOScom_chOffset, "HTPOS", "Position command signal sent from the 1401 to the drum");
+    endif;
     
     ' Ch 4: HHPOS - Head Position for driftFix (Virtual Channel derived from hhpos)
-    if HHPOScom_port% >= 0 then
-        AddWaveformChannel(HHPOScom_ch%, HHPOScom_port%, "deg", HHPOScom_chScaling, HHPOScom_chOffset, "HHPOS", "Position command signal sent from the 1401 to the chair");
-    endif
+    if GetPortKind$(HHPOScom_port$) = "number" then 
+        AddWaveformChannel(HHPOScom_ch%, Val(HHPOScom_port$), "deg", HHPOScom_chScaling, HHPOScom_chOffset, "HHPOS", "Position command signal sent from the 1401 to the chair");
+    endif;
 
-    ' Ch 5: hepos1 - Horizontal Eye Position 1
-    AddWaveformChannel(hepos1_ch%, hepos1_port%, "V", hepos1_chScaling, hepos1_chOffset, "hepos1", "Eye position 1");
-
-    ' Ch 6: hepos2 - Horizontal Eye Position 2
-    AddWaveformChannel(hepos2_ch%, hepos2_port%, "V", hepos2_chScaling, hepos2_chOffset, "hepos2", "Eye position 2");
-
+    ' Ch 5 and 6: hepos1, hepos2 - Horizontal Eye Position (required channels)
+    AddWaveformChannel(hepos1_ch%, Val(hepos1_port$), "V", hepos1_chScaling, hepos1_chOffset, "hepos1", "Eye position 1");
+    AddWaveformChannel(hepos2_ch%, Val(hepos2_port$), "V", hepos2_chScaling, hepos2_chOffset, "hepos2", "Eye position 2");
+    
     ' Ch 7: htpos - Horizontal Target Position (feedback from drum motor)
     docase
-        case htpos_port% >= 0 then
-            AddWaveformChannel(htpos_ch%, htpos_port%, "deg", htpos_chScaling, htpos_chOffset, "htpos", "Drum position feedback from motor encoder");
-        case htpos_port% = -1 then 
-            AddTalkerChannel(htposTalk_ch%, "LS7366", "htposTalker", "Drum position feedback from motor encoder (talker)");
-        case htpos_port% = -2 then
-            AddTalkerChannel(htposTalk_ch%, "LS7366-3", "htposTalker", "Drum position feedback from motor encoder (talker)");
-    endcase
+        case GetPortKind$(htpos_port$) = "number" then
+            AddWaveformChannel(htpos_ch%, Val(htpos_port$), "deg", htpos_chScaling, htpos_chOffset, "htpos", "Drum position feedback from motor encoder");
+        case GetPortKind$(htpos_port$) = "talker" then
+            AddTalkerChannel(htposTalk_ch%, Mid$(htpos_port$,8), "htposTalk", "Drum position feedback from motor encoder (talker)");
+    endcase;
 
     ' Ch 8: hhpos - Horizontal Head Position (feedback from chair motor)
     docase
-        case hhpos_port% >= 0 then
-            AddWaveformChannel(hhpos_ch%, hhpos_port%, "deg", hhpos_chScaling, hhpos_chOffset, "hhpos", "Chair position feedback from motor encoder");
-        case hhpos_port% = -1 then
-            AddTalkerChannel(hhposTalk_ch%, "LS7366", "hhposTalker", "Chair position feedback from motor encoder (talker)");
-        case hhpos_port% = -2 then
-            AddTalkerChannel(hhposTalk_ch%, "LS7366-3", "hhposTalker", "Chair position feedback from motor encoder (talker)");
-    endcase
+        case GetPortKind$(hhpos_port$) = "number" then
+            AddWaveformChannel(hhpos_ch%, Val(hhpos_port$), "deg", hhpos_chScaling, hhpos_chOffset, "hhpos", "Chair position feedback from motor encoder");
+        case GetPortKind$(hhpos_port$) = "talker" then
+            AddTalkerChannel(hhposTalk_ch%, Mid$(hhpos_port$,8), "hhposTalk", "Chair position feedback from motor encoder (talker)");
+    endcase;
 
     ' Ch 9: htvel - Horizontal Target Velocity (feedback from drum motor)
-    if htvel_port% >= 0 then
-        AddWaveformChannel(htvel_ch%, htvel_port%, "deg/s", htvel_chScaling, htvel_chOffset, "htvel", "Drum velocity feedback from motor encoder");
-    endif
+    if GetPortKind$(htvel_port$) = "number" then
+        AddWaveformChannel(htvel_ch%, Val(htvel_port$), "deg/s", htvel_chScaling, htvel_chOffset, "htvel", "Drum velocity feedback from motor encoder");
+    endif;
 
     ' Ch 10: hhvel - Horizontal Head Velocity (feedback from chair motor)
-    if hhvel_port% >= 0 then
-        AddWaveformChannel(hhvel_ch%, hhvel_port%, "deg/s", hhvel_chScaling, hhvel_chOffset, "hhvel", "Chair velocity feedback from motor encoder");
-    endif
+    if GetPortKind$(hhvel_port$) = "number" then
+        AddWaveformChannel(hhvel_ch%, Val(hhvel_port$), "deg/s", hhvel_chScaling, hhvel_chOffset, "hhvel", "Chair velocity feedback from motor encoder");
+    endif;
     
-    ' TTL 1: Shutter/LED/Light
-    SampleEvent(TTL1_ch%, TTL1_port%, 2, sampleRate);
-    SampleTitle$(TTL1_ch%, "TTL1");
-    SampleComment$(TTL1_ch%, "TTL1: Shutter");
+    ' Ch 11 to 15: TTL1 to TTL5
+    AddEventChannel(TTL1_ch%, Val(TTL1_port$), "TTL1", "TTL1: Light", 2);
+    AddEventChannel(TTL2_ch%, Val(TTL2_port$), "TTL2", "TTL2: Camera Strobe", 1);
+    AddEventChannel(TTL3_ch%, Val(TTL3_port$), "TTL3", "TTL3: L Laser", 2);
+    AddEventChannel(TTL4_ch%, Val(TTL4_port$), "TTL4", "TTL4: R Laser", 2);
+    AddEventChannel(TTL5_ch%, Val(TTL5_port$), "TTL5", "TTL5", 2);
 
-    ' TTL 2: Rising Trigger
-    SampleEvent(TTL2_ch%, TTL2_port%, 2, sampleRate);
-    SampleTitle$(TTL2_ch%, "TTL2");
-    SampleComment$(TTL2_ch%, "TTL2");
-    
-    ' TTL 3: L Laser
-    SampleEvent(TTL3_ch%, TTL3_port%, 2, sampleRate);
-    SampleTitle$(TTL3_ch%, "TTL3");
-    SampleComment$(TTL3_ch%, "TTL3: L Laser");
-
-    ' TTL 4: R Laser
-    SampleEvent(TTL4_ch%, TTL4_port%, 2, sampleRate);
-    SampleTitle$(TTL4_ch%, "TTL4");
-    SampleComment$(TTL4_ch%, "TTL4: R Laser");
-
-    ' TTL 5
-    SampleEvent(TTL5_ch%, TTL5_port%, 2, sampleRate);
-    SampleTitle$(TTL5_ch%, "TTL5");
-    SampleComment$(TTL5_ch%, "TTL5");
-    
     ' TextMark: Event keyboard markers
     SampleTextMark(200);
     
     SampleOptimise(1, 1, 2, 1, 50);  'Sets sample rate optimising settings
     SampleMode(1);  'Sets sampling mode to Continuous recording mode
-    sampling_window% := FileNew(0, 1);  'Create and display immediately a new Spike2 data file
-    
+    sampling_window% := FileNew(0, 1);  'Create and display immediately a new Spike2 data file    
+    if sampling_window% < 0 then
+        Message("A new data file could not be made:\n%s", Error$(sampling_window%));
+        halt;
+    endif;
     ViewColourSet(0, .87, .87, .87);  'Sets the background color
     FontSet("Verdana", 8, 0);  'Sets the font type and size
 
-    ' Adjust scaling, offset, and units of htpos channel if necessary
-    if (htpos_port% = -1) or (htpos_port% = -2) then
-        htpos_ch% := VirtualChan(0, "", 0, 1.0/sampleRate);
-        VirtualChan(htpos_ch%, Str$(htpos_chScaling)+"*rm("+Str$(htposTalk_ch%)+")+("+Str$(htpos_chOffset)+")", 0, 1.0/sampleRate);
-        ChanUnits$(htpos_ch%, "deg");
-        ChanTitle$(htpos_ch%, "htpos"); 
-        ChanComment$(htpos_ch%, "Drum position feedback from motor encoder (talker)");
-    endif
-
-    ' Adjust scaling, offset, and units of hhpos channel if necessary
-    if (hhpos_port% = -1) or (hhpos_port% = -2) then
-        hhpos_ch% := VirtualChan(0, "", 0, 1.0/sampleRate);
-        VirtualChan(hhpos_ch%, Str$(hhpos_chScaling)+"*rm("+Str$(hhposTalk_ch%)+")+("+Str$(hhpos_chOffset)+")", 0, 1.0/sampleRate);
-        ChanUnits$(hhpos_ch%, "deg");
-        ChanTitle$(hhpos_ch%, "hhpos"); 
-        ChanComment$(hhpos_ch%, "Chair position feedback from motor encoder (talker)");
-    endif
+    ' htpos talker channel: adjust scaling and offset
+    if GetPortKind$(htpos_port$) = "talker" then
+        htpos_ch% := AddVirtualChannel%(Str$(htpos_chScaling,-1) + "*" + GetFromExpr$("htposTalk") + "+(" + Str$(htpos_chOffset,-1) + ")", 
+            0, "deg", "htpos", "Drum position feedback from motor encoder (talker)");
+    endif;
+    
+    ' hhpos talker channel: adjust scaling and offset
+    if GetPortKind$(hhpos_port$) = "talker" then
+        hhpos_ch% := AddVirtualChannel%(Str$(hhpos_chScaling,-1) + "*" + GetFromExpr$("hhposTalk") + "+(" + Str$(hhpos_chOffset,-1) + ")", 
+            0, "deg", "hhpos", "Chair position feedback from motor encoder (talker)");
+    endif;
 
     ' Virtual Channel: htvel - Horizontal Target Velocity (feedback derived from htpos)
-    if (htvel_port% = -3) or (htvel_port% = -4) then 
-        htvel_ch% := VirtualChan(0, "", 0, 0.001);
-        if (htvel_port% = -4) then
-            VirtualChan(htvel_ch%, Str$(htvel_chScaling)+"*rm("+Str$(htposTalk_ch%)+")", 0, 1.0/sampleRate);
-        else
-            VirtualChan(htvel_ch%, Str$(htvel_chScaling)+"*ch("+Str$(htpos_ch%)+")", 0, 1.0/sampleRate);
-        endif
-        ChanProcessAdd(htvel_ch%, 1, 0.011);
-        ChanProcessAdd(htvel_ch%, 3, 0.003);
-        ChanUnits$(htvel_ch%, "deg/s");
-        ChanTitle$(htvel_ch%, "htvel"); 
-        ChanComment$(htvel_ch%, "Drum velocity feedback derived from htpos");
-    endif
+    if GetPortKind$(htvel_port$) = "from" then
+        htvel_ch% := AddVirtualChannel%(Str$(htvel_chScaling,-1) + "*" + GetFromExpr$(Mid$(htvel_port$,6)), 
+            1, "deg/s", "htvel", "Drum velocity feedback derived from " + Mid$(htvel_port$, 6));
+    endif;
 
     ' Virtual Channel: hhvel - Horizontal Head Velocity (feedback derived from hhpos)
-    if (hhvel_port% = -3) or (hhvel_port% = -4) then 
-        hhvel_ch% := VirtualChan(0, "", 0, 0.001);
-        if (hhvel_port% = -4) then
-            VirtualChan(hhvel_ch%, Str$(hhvel_chScaling)+"*rm("+Str$(hhposTalk_ch%)+")", 0, 1.0/sampleRate);
-        else
-            VirtualChan(hhvel_ch%, Str$(hhvel_chScaling)+"*ch("+Str$(hhpos_ch%)+")", 0, 1.0/sampleRate);
-        endif
-        ChanProcessAdd(hhvel_ch%, 1, 0.011);
-        ChanProcessAdd(hhvel_ch%, 3, 0.003);
-        ChanUnits$(hhvel_ch%, "deg/s");
-        ChanTitle$(hhvel_ch%, "hhvel"); 
-        ChanComment$(hhvel_ch%, "Chair velocity feedback derived from hhpos");
-    endif
+    if GetPortKind$(hhvel_port$) = "from" then
+        hhvel_ch% := AddVirtualChannel%(Str$(hhvel_chScaling,-1) + "*" + GetFromExpr$(Mid$(hhvel_port$,6)), 
+            1, "deg/s", "hhvel", "Chair velocity feedback derived from " + Mid$(hhvel_port$, 6));
+    endif;
 
-        ' Virtual Channel: HTPOS - Horizontal Target Position (derived from htpos)
-    if HTPOScom_port% = -3 then 
-        HTPOScom_ch% := VirtualChan(0, "", 0, 0.001);
-        VirtualChan(HTPOScom_ch%, "ch("+Str$(htpos_ch%)+")", 0, 1.0/sampleRate);
-        ChanUnits$(HTPOScom_ch%, "deg");
-        ChanTitle$(HTPOScom_ch%, "HTPOS"); 
-        ChanComment$(HTPOScom_ch%, "Target Position for driftFix derived from htpos");
-    endif
+    ' Virtual Channel: HTPOS - Horizontal Target Position (derived from htpos)
+    if GetPortKind$(HTPOScom_port$) = "from" then
+        HTPOScom_ch% := AddVirtualChannel%(GetFromExpr$(Mid$(HTPOScom_port$,6)), 
+            0, "deg", "HTPOS", "Drum Position for driftFix derived from " + Mid$(HTPOScom_port$, 6));
+    endif;
 
     ' Virtual Channel: HHPos - Horizontal Head Position (derived from hhpos)
-    if HHPOScom_port% = -3 then 
-        HHPOScom_ch% := VirtualChan(0, "", 0, 0.001);
-        VirtualChan(HHPOScom_ch%, "ch("+Str$(hhpos_ch%)+")", 0, 1.0/sampleRate);
-        ChanUnits$(HHPOScom_ch%, "deg");
-        ChanTitle$(HHPOScom_ch%, "HHPOS"); 
-        ChanComment$(HHPOScom_ch%, "Head Position for driftFix derived from hhpos");
-    endif
+    if GetPortKind$(HHPOScom_port$) = "from" then
+        HHPOScom_ch% := AddVirtualChannel%(GetFromExpr$(Mid$(HHPOScom_port$,6)), 
+            0, "deg", "HHPOS", "Chair Position for driftFix derived from " + Mid$(HHPOScom_port$, 6));
+    endif;
 
     ' Virtual Channel: HTVEL - Horizontal Target Velocity (derived from HTPOS)
-    if HTVELcom_port% = -3 then 
-        HTVELcom_ch% := VirtualChan(0, "", 0, 0.001);
-        VirtualChan(HTVELcom_ch%, Str$(HTVELcom_chScaling)+"*ch("+Str$(HTPOScom_ch%)+")", 0, 1.0/sampleRate);
-        ChanProcessAdd(HTVELcom_ch%, 1, 0.011);
-        ChanProcessAdd(HTVELcom_ch%, 3, 0.003);
-        ChanUnits$(HTVELcom_ch%, "deg/s");
-        ChanTitle$(HTVELcom_ch%, "HTVEL"); 
-        ChanComment$(HTVELcom_ch%, "Drum velocity derived from HTPOS");
-    endif
+    if GetPortKind$(HTVELcom_port$) = "from" then
+        HTVELcom_ch% := AddVirtualChannel%(Str$(HTVELcom_chScaling,-1) + "*" + GetFromExpr$(Mid$(HTVELcom_port$,6)), 
+            1, "deg/s", "HTVEL", "Drum velocity command derived from " + Mid$(HTVELcom_port$, 6));
+    endif;
 
     ' Virtual Channel: HHVEL - Horizontal Head Velocity (derived from HHPOS)
-    if HHVELcom_port% = -3 then 
-        HHVELcom_ch% := VirtualChan(0, "", 0, 0.001);
-        VirtualChan(HHVELcom_ch%, Str$(HHVELcom_chScaling)+"*ch("+Str$(HHPOScom_ch%)+")", 0, 1.0/sampleRate);
-        ChanProcessAdd(HHVELcom_ch%, 1, 0.011);
-        ChanProcessAdd(HHVELcom_ch%, 3, 0.003);
-        ChanUnits$(HHVELcom_ch%, "deg/s");
-        ChanTitle$(HHVELcom_ch%, "HHVEL"); 
-        ChanComment$(HHVELcom_ch%, "Chair velocity derived from HHPOS");
-    endif
-    
+    if GetPortKind$(HHVELcom_port$) = "from" then
+        HHVELcom_ch% := AddVirtualChannel%(Str$(HHVELcom_chScaling,-1) + "*" + GetFromExpr$(Mid$(HHVELcom_port$,6)), 
+            1, "deg/s", "HHVEL", "Chair velocity command derived from " + Mid$(HHVELcom_port$, 6));
+    endif;
+
     ' Ensure the standard channels are visible and in default order
+    list$ := AddToList$("", hepos1_ch%);
+    list$ := AddToList$(list$, hepos2_ch%);
+    list$ := AddToList$(list$, htpos_ch%);
+    list$ := AddToList$(list$, hhpos_ch%);
+    list$ := AddToList$(list$, htvel_ch%);
+    list$ := AddToList$(list$, hhvel_ch%);
+    list$ := AddToList$(list$, htposTalk_ch%);
+    list$ := AddToList$(list$, hhposTalk_ch%);
     ChanShow(-1);
-    ChanOrder(0, -1, "5,6,"+Str$(htpos_ch%)+","+Str$(hhpos_ch%)+","+Str$(htvel_ch%)+","+Str$(hhvel_ch%)+","+Str$(htposTalk_ch%)+","+Str$(hhposTalk_ch%)+",11,12,13,14,15,30,31");
-    ChanHide("16,17");  'Hide Talker channels (not used for protocols)
-    
+    ChanOrder(0, -1, list$ + ",11,12,13,14,15,30,31");
+
+    ' Hide channels not used for most protocols
+    list$ := AddToList$("", htposTalk_ch%);
+    list$ := AddToList$(list$, hhposTalk_ch%);
+    list$ := AddToList$(list$, HTPOScom_ch%);
+    list$ := AddToList$(list$, HHPOScom_ch%);
+    if Len(list$) > 0 then
+        ChanHide(list$ + ",12,13,14,15");
+    endif;
+
     ' Initial y-ranges for all channels
-    YRange(HTVELcom_ch%, -10.25, 10.25);
-    YRange(HHVELcom_ch%, -10.25, 10.25);
-    YRange(HTPOScom_ch%, -3.25, 3.25);
-    YRange(HHPOScom_ch%, -3.25, 3.25);
-    YRange(hepos1_ch%, -5, 5);
-    YRange(hepos2_ch%, -5, 5); 
-    YRange(htpos_ch%, -3.25, 3.25);
-    YRange(hhpos_ch%, -3.25, 3.25);
-    YRange(htvel_ch%, -10.25, 10.25);
-    YRange(hhvel_ch%, -10.25, 10.25); 
+    SetYRange(HTVELcom_ch%, -10.25, 10.25);
+    SetYRange(HHVELcom_ch%, -10.25, 10.25);
+    SetYRange(HTPOScom_ch%, -3.25, 3.25);
+    SetYRange(HHPOScom_ch%, -3.25, 3.25);
+    SetYRange(hepos1_ch%, -5, 5);
+    SetYRange(hepos2_ch%, -5, 5);
+    SetYRange(htpos_ch%, -3.25, 3.25);
+    SetYRange(hhpos_ch%, -3.25, 3.25);
+    SetYRange(htvel_ch%, -10.25, 10.25);
+    SetYRange(hhvel_ch%, -10.25, 10.25);
     
     ' Initial x-range for all channels
     XRange(0, 60);
 
-    ' Set channel colors
-    var drumChannels$ := Str$(HTVELcom_ch%)+","+Str$(HTPOScom_ch%)+","+Str$(htpos_ch%)+","+Str$(htvel_ch%)+","+Str$(htposTalk_ch%);
-    var chairChannels$ := Str$(HHVELcom_ch%)+","+Str$(HHPOScom_ch%)+","+Str$(hhpos_ch%)+","+Str$(hhvel_ch%)+","+Str$(hhposTalk_ch%);
+    ' Set channel colors: black, then blue for the drum and red for the chair
     ChanColourSet("1..17", 1, 0, 0, 0);
-    ChanColourSet(drumChannels$, 1, 0.15, 0.15, 0.6);
-    ChanColourSet(chairChannels$, 1, 0.6, 0.15, 0.15);
+    list$ := AddToList$("", HTVELcom_ch%);
+    list$ := AddToList$(list$, HTPOScom_ch%);
+    list$ := AddToList$(list$, htpos_ch%);
+    list$ := AddToList$(list$, htvel_ch%);
+    list$ := AddToList$(list$, htposTalk_ch%);
+    if Len(list$) > 0 then
+        ChanColourSet(list$, 1, 0.15, 0.15, 0.6);
+    endif;
+    list$ := AddToList$("", HHVELcom_ch%);
+    list$ := AddToList$(list$, HHPOScom_ch%);
+    list$ := AddToList$(list$, hhpos_ch%);
+    list$ := AddToList$(list$, hhvel_ch%);
+    list$ := AddToList$(list$, hhposTalk_ch%);
+    if Len(list$) > 0 then
+        ChanColourSet(list$, 1, 0.6, 0.15, 0.15);
+    endif;
 
-    ' Old channel color scheme (kept here as a reference to previously used RGB color values)
-    'ChanColourSet("1..15", 1, 0.501961, 0, 0.501961);
-    'ChanColourSet("1..4", 1, 0, 0, 0);
-    'ChanColourSet("7..10", 1, 0.122, 0.239, 0.58);
-    'ChanColourSet("v1..v6", 1, 0.501961, 0, 0.752941);
-
+    ' Add horizontal cursors to key velocity channels
+    if htvel_ch% > 0 then HCursorNew(htvel_ch%, 0.0); endif;
+    if hhvel_ch% > 0 then HCursorNew(hhvel_ch%, 0.0); endif;
+    if HTVELcom_ch% > 0 then HCursorNew(HTVELcom_ch%, 0.0); endif;
+    if HHVELcom_ch% > 0 then HCursorNew(HHVELcom_ch%, 0.0); endif;
+    
     ' Displays TextMark channel as text labels rather than colored squares
     DrawMode(30, 14);
 End

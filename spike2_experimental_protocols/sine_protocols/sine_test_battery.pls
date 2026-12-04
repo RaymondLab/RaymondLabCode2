@@ -34,9 +34,9 @@
             VAR    V17,ChairCtr=0  ;Cycle counter for chair
 
             ; Gap block timing parameters (V18 - V21)
-            VAR    V18,Gap1Dur=478 ;(Gap1Dur*rate/5)-2
-            VAR    V19,FlashDur=39 ;(FlashDur*rate/5)-1
-            VAR    V20,Gap3Dur=479 ;(Gap3Dur*rate/5)-1
+            VAR    V18,Gap1Dur=478 ;(Gap1Dur*rate/3)-2
+            VAR    V19,FlashDur=39 ;(FlashDur*rate/3)
+            VAR    V20,Gap3Dur=479 ;(Gap3Dur*rate/3)-1
             VAR    V21,GapCtr=0    ;Counter for gap block
 
             ; Variables for storing dynamic drum/chair amp values

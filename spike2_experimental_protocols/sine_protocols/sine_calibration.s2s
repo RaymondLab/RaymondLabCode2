@@ -1,9 +1,6 @@
 ' ------------------------------------------------------------------------------
 ' SINE - CALIBRATION PROTOCOL (REQUIRES SPIKE2 VERSION 10)
 '
-' Values for local (rig-specific) variables are stored in the system registry: 
-' HKEY_CURRENT_USER\Software\CED\Spike2\RigParams
-' 
 ' ------------------------------------------------------------------------------
 
 ' Set the sequencer file to use for the protocol

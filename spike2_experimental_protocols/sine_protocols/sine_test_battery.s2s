@@ -1,8 +1,5 @@
 ' ------------------------------------------------------------------------------
 ' SINE - TEST BATTERY PROTOCOL (REQUIRES SPIKE2 VERSION 10)
-'
-' Values for local (rig-specific) variables are stored in the system registry: 
-' HKEY_CURRENT_USER\Software\CED\Spike2\RigParams
 ' 
 ' ------------------------------------------------------------------------------
 
@@ -36,12 +33,6 @@ SetNumTestTrainCycles();
 ' Compute number of sequencer steps for GAP1, GAP2, and GAP3 in the sequencer file
 var halfgapSeqSteps, gap1SeqSteps, gap2SeqSteps, gap3SeqSteps;  'Initialize sequencer file variables
 CalculateGapSeqSteps();
-  
-' Compute total experiment duration for settings window text information
-var textStepPeriod%, textMinutes%;
-var blockdurationTestGap      := gapDur + testBlockDuration;
-var blockdurationTestTrainGap := gapDur + testBlockDuration + gapDur + trainBlockDuration;
-var totalExperimentDuration   := (5.0 * blockdurationTestGap) + (1.0 * nTrainingBlocks% * blockdurationTestTrainGap);
 
 ' Initial block list generated from default parameter values
 GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
@@ -56,15 +47,8 @@ ToolbarStartup();
 Proc WindowUpdate()
     ChanShow("12..15");
     ChanHide("v1", "v2");
-    HCursorNew(HTVELcom_ch%, 0.0);
-    HCursorNew(HHVELcom_ch%, 0.0);
     'ChanHide("1,5,6,7,10", "v1", "v2", "14,15");
 End
-
-Func ToolbarSineOn%()
-    ' TODO: Implement regular sine on button
-    return 1;
-end
 
 ' Initializes and enables our toolbar functions
 Proc ToolbarStartup()
@@ -75,7 +59,6 @@ Proc ToolbarStartup()
     ToolbarSet(2, "New File", ToolbarNewFile%);
     ToolbarSet(3, "File Comments", ToolbarFileComments%);
     ToolbarSet(5, "Expmt Settings", ToolbarExpmtSettings%);
-    'TODO: ToolbarSet(9, "Sine On", ToolbarSineOn%);
     ToolbarSet(40, "Run Expmt", ToolbarRunExpmt%);
     ToolbarEnable(initialDisabled%, 0); 
     Toolbar("", 231);
@@ -196,12 +179,6 @@ End
 '--------------------------------------------------------------------------------
 Proc GenerateBlockList(m%, n%)
     var i%, j%;
-    var pretestList$[] := {"Gg", "Pp"};
-    var trainingList$[] := {"Gg", "Tt"};
-    var posttestList$[] := {"Gg", "Pp"};
-    var pretestListLen% := Round(m%*Len(pretestList$[]));
-    var trainingListLen% := Round(n%*Len(trainingList$[]));
-    var posttestListLen% := Round(m%*Len(posttestList$[]));
 
     ' Compute total number of blocks for the entire experiment
     var experimentTotalListLen% := Round(2 * m% * nTestTypes%);

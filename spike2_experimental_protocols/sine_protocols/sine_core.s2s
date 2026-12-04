@@ -3,17 +3,11 @@
 '
 ' Contains variables/functions that are shared by all sine protocols
 ' ------------------------------------------------------------------------------
-' Define the parent directory all other paths will be relative to
-const rootpath$ := "C:/Users/Public/RaymondLabCode2/spike2_experimental_protocols";
-FilePathSet(rootpath$, 0);
 
 ' These files are the same for ALL EXPERIMENTAL protocols
 #include "../utils/read_rig_params.s2s"
 #include "../utils/sampling_window_config.s2s"
 #include "../utils/unit_conversion_functions.s2s"
-
-' Load rig-specific parameters from local-computer's registry
-LoadRigParams();
 
 ' Test and Training block parameters
 var nTestBlocks%       := 3;      'Number of pre/post-training test blocks [default 3]
@@ -29,14 +23,14 @@ var gapDur   := 5.0;  'Total duration (in seconds) of each gap block [default 5.
 var flashDur := 0.2;  'Duration of TTL flash (in seconds) halfway into each gap block [default 0.2]
 
 ' Drum stimulus default sine parameters
-var drumAmp           := 10.0;             'Drum amplitude in deg/s [default -10.0]
+var drumAmp           := 10.0;             'Drum amplitude in deg/s [default 10.0]
 var drumFreq          := 1;                 'Drum frequency in Hz [default 1]
 var drumPeriod        := 1/drumFreq;        'Drum period in seconds
 var drumPhase         := -90;               'Drum phase in degrees [default -90]
 var nDrumTestCycles%, nDrumTrainCycles%;    'Number of drum TEST and TRAIN block cyles
 
 ' Chair stimulus default sine parameters
-var chairAmp       := -10.0;                 'In deg/s [default 10.0]
+var chairAmp       := -10.0;                 'In deg/s [default -10.0]
 var chairFreq      := 1;                    'In Hz [default 1]
 var chairPeriod    := 1/chairFreq;          'In seconds 
 var chairPhase     := -90;                  'In degrees [default -90] NOTE: THIS SHOULD NOT BE CHANGED
@@ -54,8 +48,8 @@ PrintLog("Drum Sine Mean Target Amplitude:  ", drumSinPosMean);
 PrintLog("Chair Sine Mean Target Amplitude:  ", chairSinPosMean);
 
 ' driftFix parameters
-var Kp            := 0.6;  'Proportional correction gain [default 0.45]
-var Ki            := 0.1;  'Integral correction gain [default 0.54]
+var Kp            := 0.6;  'Proportional correction gain [default 0.6]
+var Ki            := 0.1;  'Integral correction gain [default 0.1]
 var intErrorLimit := 0.3;  'Integral clamping limit [default 0.3]
 var htposIntError, hhposIntError;  'Cumulative (integral) error
 var prevBlockFlag%   := 0;  'Previous blockFlag% for transition detection
@@ -220,9 +214,6 @@ End
 ' Function that opens a new sampling window
 Func ToolbarNewFile%()
     WindowSetup();         'Sets up channels in the new sampling configuration window
-    ChanHide(Str$(HTPOScom_ch%)+","+Str$(HHPOScom_ch%)+",12,13,14,15"); ' Hides channels that are not used for most sine protocols
-    HCursorNew(HTVELcom_ch%, 0.0); ' Adds horizontal cursor to HTVEL channel
-    HCursorNew(HHVELcom_ch%, 0.0);  ' Adds horizontal cursor to HHVEL channel
     WindowUpdate();        'Updates sampling window with protocol-specific configuration
     WindowVisible(3);      'Maximizes the new sampling window to fit the screen
     ToolbarEnable(-1, 1);  'Enables buttons that require a new sampling window
