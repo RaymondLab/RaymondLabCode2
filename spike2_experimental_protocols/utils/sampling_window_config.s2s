@@ -249,6 +249,14 @@ Proc WindowSetup()
     ' Set sampling configuration window to a standard state
     SampleClear();
 
+    ' Set the drum and chair commands (DAC 0 and DAC 1) to 0 V and all digital outputs low after sampling ends.
+    ' Without this, the outputs keep their last state if sampling stops during a stimulus.
+    var resetDacs%[2], resetDacVolts[2], resetDig%[16];
+    ArrConst(resetDacs%[], 1);     'Apply to DAC 0 and DAC 1
+    ArrConst(resetDacVolts[], 0);  '0 V
+    ArrConst(resetDig%[], 0);     'Set all digital outputs to low
+    OutputReset(4, resetDacs%[], resetDacVolts[], resetDig%[]);  '4 = after sampling
+
     ' Attempt to set the sequencer file and halt script on error
     var setseq_error% := SampleSequencer(sequencerFile$);
     if setseq_error% < 0 then
