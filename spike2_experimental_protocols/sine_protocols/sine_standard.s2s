@@ -196,16 +196,6 @@ Func ToolbarExpmtSettings%()
     ' Re-generate the block list
     GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
 
-    ' Re-compute sine_core values
-    period% := Round(sampleRate / chairFreq);
-    halfCycle := (sampleRate/chairFreq) / 2;
-    quarterCycle := halfCycle / 2;
-
-    drumSinPosMean := (-1 * drumAmp / (2 * _pi * drumFreq)) * sin(drumPhase * (_pi / 180));
-    chairSinPosMean := (-1 * chairAmp / (2 * _pi * chairFreq)) * sin(chairPhase * (_pi / 180));
-    PrintLog("New Drum Sine Mean Target Amplitude:  ", drumSinPosMean);
-    PrintLog("New Chair Sine Mean Target Amplitude:  ", chairSinPosMean);
-
     ' Send new variable values to the sequencer
     SetSequencerValues();
 

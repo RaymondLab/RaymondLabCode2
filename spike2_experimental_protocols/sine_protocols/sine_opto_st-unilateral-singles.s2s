@@ -96,7 +96,7 @@ Func UpdateExpmtSettings%(item%)
     var chairAmp_value := DlgValue(11);
     var chairFreq_value := DlgValue(12);
     var chairPhase_value := DlgValue(13);
-    DlgEnable(0, 9, 10, 12, 13);
+    DlgEnable(0, 2, 9, 10, 12, 13);
 
     ' Ensure drumAmp and chairAmp are valid values for the training type
     if (trainingType_value% = 0) or (trainingType_value% = 1) then
@@ -199,6 +199,9 @@ Func ToolbarExpmtSettings%()
     ' Re-generate the block list
     GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
 
+    ' Re-build the opto delay table (it depends on the train block duration)
+    SetOptoDelays();
+
     ' Send new variable values to the sequencer
     SetSequencerValues();
     return 1;
@@ -268,8 +271,6 @@ Func ToolbarOptoSettings%()
             drumFreq := 2;
             chairFreq := 2;
     endcase;
-    drumPeriod := 1/drumFreq;
-    chairPeriod := 1/chairFreq;
 
     ' Re-calculate number of test and train block cyles
     SetNumTestTrainCycles();
@@ -277,7 +278,10 @@ Func ToolbarOptoSettings%()
     ' Re-compute number of cycle steps for GAP1, GAP2, and GAP3 in sequencer file
     CalculateGapSeqSteps();
 
+    ' Update opto stim parameters
     UpdateOptoParamsForSequencer();
+
+    ' Re-build the opto delay table
     SetOptoDelays();
 
     ' Send new variable values to the sequencer
@@ -410,6 +414,11 @@ Proc SetOptoDelays()
     
     ' Number of times base array can be repeated within approx. desired training block duration
     var nrepeats% := Round(trainBlockDuration / durationPerArrRepeat);
+    if nrepeats% < 1 then
+        ' A train block cannot be shorter than one set of delay timings
+        nrepeats% := 1;
+        Message("Train block duration (%g s) is shorter than one set of opto delay timings.\nThe train block will run one set: %g s.", trainBlockDuration, durationPerArrRepeat);
+    endif;
     
     ' Actual resulting duration of the training block
     var trainBlockDurationActual := durationPerArrRepeat * nrepeats%;

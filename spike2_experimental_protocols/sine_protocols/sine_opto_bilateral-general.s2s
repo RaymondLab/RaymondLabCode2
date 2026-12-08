@@ -198,6 +198,9 @@ Func ToolbarExpmtSettings%()
     ' Re-generate the block list
     GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
 
+    ' Re-calculate the number of opto stim repeats (it depends on the train block duration)
+    SetOptoDelays();
+
     ' Send new variable values to the sequencer
     SetSequencerValues();
 
@@ -501,6 +504,11 @@ Proc SetOptoDelays()
     ' Training-block repeat count 
     var durationPerRepeat := optoEveryNthCycle% / chairFreq;
     nrepeats% := Round(trainBlockDuration / durationPerRepeat);
+    if nrepeats% < 1 then
+        ' A train block cannot be zero
+        nrepeats% := 1;
+        Message("Train block duration (%g s) is shorter than one opto stim repeat.\nThe train block will run one repeat: %g s.", trainBlockDuration, durationPerRepeat);
+    endif;
     var trainBlockDurationActual := durationPerRepeat * nrepeats%;
 
     ' Keep 2nd-half targets in sync with the 1st-half timings

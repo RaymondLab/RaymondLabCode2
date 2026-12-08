@@ -25,14 +25,12 @@ var flashDur := 0.2;  'Duration of TTL flash (in seconds) halfway into each gap 
 ' Drum stimulus default sine parameters
 var drumAmp           := 10.0;             'Drum amplitude in deg/s [default 10.0]
 var drumFreq          := 1;                 'Drum frequency in Hz [default 1]
-var drumPeriod        := 1/drumFreq;        'Drum period in seconds
 var drumPhase         := -90;               'Drum phase in degrees [default -90]
 var nDrumTestCycles%, nDrumTrainCycles%;    'Number of drum TEST and TRAIN block cyles
 
 ' Chair stimulus default sine parameters
 var chairAmp       := -10.0;                 'In deg/s [default -10.0]
 var chairFreq      := 1;                    'In Hz [default 1]
-var chairPeriod    := 1/chairFreq;          'In seconds 
 var chairPhase     := -90;                  'In degrees [default -90] NOTE: THIS SHOULD NOT BE CHANGED
 var nChairTestCycles%, nChairTrainCycles%;  'Number of chair TEST and TRAIN block cyles
 
@@ -40,12 +38,6 @@ var nChairTestCycles%, nChairTrainCycles%;  'Number of chair TEST and TRAIN bloc
 var period% := Round(sampleRate / chairFreq);
 var halfCycle := (sampleRate/chairFreq) / 2;
 var quarterCycle := halfCycle / 2;
-
-' Target mean of drum and chair stimuli during driftFix correction
-var drumSinPosMean := (-1 * drumAmp / (2 * _pi * drumFreq)) * sin(drumPhase * (_pi / 180));
-var chairSinPosMean := (-1 * chairAmp / (2 * _pi * chairFreq)) * sin(chairPhase * (_pi / 180));
-PrintLog("Drum Sine Mean Target Amplitude:  ", drumSinPosMean);
-PrintLog("Chair Sine Mean Target Amplitude:  ", chairSinPosMean);
 
 ' driftFix parameters
 var Kp            := 0.6;  'Proportional correction gain [default 0.6]
@@ -98,6 +90,10 @@ Func driftFix%()
         ' Bypass driftFix one cycle period after the beginning and end of each block
         return 1;  
     endif;
+
+    ' Period (s) of each stimulus, from the current frequency
+    var drumPeriod  := 1.0 / drumFreq;
+    var chairPeriod := 1.0 / chairFreq;
 
     var dt := currentTime - lastDriftFixTime;
     if dt < chairPeriod then 
@@ -195,7 +191,7 @@ Func ToolbarIdle%()
     if runFlag% = 1 then  'Check whether the "Run Experiment" button was pressed
         blockFlag% := SampleSeqVar(1);  'Get the current blockFlag% value from the 1401 sequencer variable
         if blockFlag% <> prevBlockFlag% then  'Set driftFix suspension period after block transitions
-            suspendUntil := MaxTime() + chairPeriod;
+            suspendUntil := MaxTime() + (1.0 / chairFreq);  'One stimulus period
             htposIntError := 0;
             hhposIntError := 0;
             seqAmpKnown% := 0;  'The amplitudes change at a block transition (driftFix reads them again after the pause)
