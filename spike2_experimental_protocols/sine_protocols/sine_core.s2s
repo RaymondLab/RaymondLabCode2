@@ -155,11 +155,11 @@ Func driftFix%()
     drumVelocityOffset  := drumVelocityOffsetInitial + drumVelocityOffsetCorrection;
     chairVelocityOffset := chairVelocityOffsetInitial + chairVelocityOffsetCorrection;
 
-    ' Uncomment for debugging purposes only
-    PrintLog("driftFix t=%.3f flag=%d V1=%d drumAmp=%.2f chairAmp=%.2f | htposErr=%.3f hhposErr=%.3f | drumCorr=%.3f chairCorr=%.3f\n",
-        currentTime, blockFlag%, SampleSeqVar(1), drumTempAmp, chairTempAmp,
-        htposCurrError, hhposCurrError,
-        drumVelocityOffsetCorrection, chairVelocityOffsetCorrection);
+'    ' Uncomment for debugging purposes only
+'    PrintLog("driftFix t=%.3f flag=%d V1=%d drumAmp=%.2f chairAmp=%.2f | htposErr=%.3f hhposErr=%.3f | drumCorr=%.3f chairCorr=%.3f\n",
+'        currentTime, blockFlag%, SampleSeqVar(1), drumTempAmp, chairTempAmp,
+'        htposCurrError, hhposCurrError,
+'        drumVelocityOffsetCorrection, chairVelocityOffsetCorrection);
 
     ' Update the sequencer variables with the corrected velocity offsets
     SetSequencerValues();
