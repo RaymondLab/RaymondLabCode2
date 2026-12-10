@@ -132,9 +132,7 @@ Func ToolbarCalibSettings%()
 
     ' Send new variable values to the sequencer
     SetSequencerValues();
-
-    ' Save settings metadata to File Comment 5 for reference
-    SaveExpSettingsToFileCommentFive();
+    
     return 1;
 End
 
@@ -173,16 +171,6 @@ Func AddTextMark(samplekey$, blocknumber%)
         code% := 2;
     endif;
     return SampleText(text$, -1, code%);
-End
-
-Proc SaveExpSettingsToFileCommentFive() 
-    fileComments$[4] := Print$("exp=sine-calibration" + 
-        ";stimType=%d;calDur=%g;calFPS=%g" + 
-        ";drumAmp=%g;drumFreq=%g;drumPhs=%g" +
-        ";chairAmp=%g;chairFreq=%g;chairPhs=%g",
-        trainingType%, calBlockDuration, calTargetFPS,
-        drumAmp, drumFreq, drumPhase,
-        chairAmp, chairFreq, chairPhase);
 End
 
 Func fpsToSequencerTicksMs(fps)

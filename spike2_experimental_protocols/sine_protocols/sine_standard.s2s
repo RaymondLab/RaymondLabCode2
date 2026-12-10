@@ -202,8 +202,6 @@ Func ToolbarExpmtSettings%()
     ' Send new variable values to the sequencer
     SetSequencerValues();
 
-    ' Save settings metadata to File Comment 5 for reference
-    SaveExpSettingsToFileCommentFive();
     return 1;
 End
 
@@ -327,16 +325,6 @@ Func AddTextMark(samplekey$, blocknumber%)
             text$ := "TRAIN#"+Str$(trainBlockNum%);    code% := 4;
     endcase;
     return SampleText(text$, -1, code%);
-End
-
-Proc SaveExpSettingsToFileCommentFive()
-    fileComments$[4] := Print$("exp=sine-standard" + 
-        ";trainType=%d;trainDur=%g;testDur=%g" + 
-        ";drumAmp=%g;drumFreq=%g;drumPhs=%g" +
-        ";chairAmp=%g;chairFreq=%g;chairPhs=%g",
-        trainingType%, trainBlockDuration, testBlockDuration,
-        drumAmp, drumFreq, drumPhase,
-        chairAmp, chairFreq, chairPhase);
 End
 
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
