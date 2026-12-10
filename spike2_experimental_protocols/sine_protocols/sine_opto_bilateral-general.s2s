@@ -6,11 +6,15 @@
 ' Set the sequencer file to use for the protocol
 const sequencerFile$ := "sine_protocols/sine_opto_bilateral-general.pls";
 
+' Name of the protocol in the SETTINGS markers (exp=)
+const expName$ := "sine-opto-bilateral-general";
+
 ' This file is the same for all SINE protocols
 #include "sine_core.s2s"
 
 ' "Opto Settings" default parameters
 var optoDuration%, nrepeats%;
+var trainBlockDurationActual;  'Train block duration (s) that runs: a whole number of opto stim repeats
 var optoStimType%      := 0;  'Defines stimulation type as being "ipsi" (0) or "contra" (1) [default 0]
 var optoEveryNthCycle% := 1;  'Sets opto timing to occur every Nth cycle [default 1]
 var noOpto%            := 0;  'Suppress opto pulses during TRAIN blocks (chair sine only) [default 0]
@@ -509,7 +513,7 @@ Proc SetOptoDelays()
         nrepeats% := 1;
         Message("Train block duration (%g s) is shorter than one opto stim repeat.\nThe train block will run one repeat: %g s.", trainBlockDuration, durationPerRepeat);
     endif;
-    var trainBlockDurationActual := durationPerRepeat * nrepeats%;
+    trainBlockDurationActual := durationPerRepeat * nrepeats%;
 
     ' Keep 2nd-half targets in sync with the 1st-half timings
     optoD% := Round(optoA% + halfCycle);
@@ -619,3 +623,24 @@ Proc SaveExpSettingsToFileCommentFive()
         optoA%, optoB%, optoC%,
         digpsCycleCount%, digpsDuration%, digpsInterval%);
 End
+
+' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
+Func SettingsBlocks$()
+    var train$ := "VORD";  'The train block is chair only in the dark, with the opto stimulus
+    var nTrain% := nTrainingBlocks%;
+    if trainingType% = 1 then  'pretest only: no train block runs
+        train$ := "none";
+        nTrain% := 0;
+    endif;
+    return Print$("train=%s;test=VORD;nTrain=%d;trainDur=%g;nTest=%d;testDur=%g;mid=%d;gap=%g;flash=%g",
+        train$, nTrain%, trainBlockDurationActual, nTestBlocks%, testBlockDuration, HasMidBlock%(), gapDur, flashDur);
+End
+
+' Gives the text of the "opto" SETTINGS marker: each value of the "Opto Settings" dialog
+Func SettingsOpto$()
+    const stimTypeWords$[] := {"Ipsi", "Contra"};
+    return Print$("stimType=%s;everyNth=%d;A=%d;B=%d;C=%d;D=%d;E=%d;F=%d;pulCyc=%d;pulDur=%d;pulInt=%d;noOpto=%d",
+        stimTypeWords$[optoStimType%], optoEveryNthCycle%, optoA%, optoB%, optoC%, optoD%, optoE%, optoF%,
+        digpsCycleCount%, digpsDuration%, digpsInterval%, noOpto%);
+End
+

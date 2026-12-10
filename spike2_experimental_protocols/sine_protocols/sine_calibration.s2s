@@ -6,6 +6,9 @@
 ' Set the sequencer file to use for the protocol
 const sequencerFile$ := "sine_protocols/sine_calibration.pls";
 
+' Name of the protocol in the SETTINGS markers (exp=)
+const expName$ := "sine-calibration";
+
 ' This file is the same for all SINE protocols
 #include "sine_core.s2s"
 
@@ -191,4 +194,15 @@ Func fpsToSequencerTicksMs(fps)
     if t > 2147483647.0 then t := 2147483647.0 endif;
     PrintLog("Camera Target Sequencer Ticks per Second:  ", t);
     return Round(t);
+End
+
+' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
+Func SettingsBlocks$()
+    const stimWords$[] := {"VORD", "VORx2", "OKR"};
+    return Print$("stim=%s;calDur=%g;fps=%g", stimWords$[trainingType%], calBlockDuration, calTargetFPS);
+End
+
+' Gives the text of the "opto" SETTINGS marker. This protocol has no opto settings
+Func SettingsOpto$()
+    return "";
 End

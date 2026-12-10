@@ -5,9 +5,14 @@
 ' ------------------------------------------------------------------------------
 
 ' These files are the same for ALL EXPERIMENTAL protocols
+#include "../utils/system_functions.s2s"
 #include "../utils/read_rig_params.s2s"
 #include "../utils/sampling_window_config.s2s"
 #include "../utils/unit_conversion_functions.s2s"
+
+' Version of the repo code. The SETTINGS markers of each recording hold it as "code="
+var codeVersion$ := ReadCodeVersion$(rootpath$);
+PrintLog("\ncode = %s\n", codeVersion$);
 
 ' Test and Training block parameters
 var nTestBlocks%       := 3;      'Number of pre/post-training test blocks [default 3]
@@ -276,6 +281,7 @@ Func ToolbarRunExpmt%()
     SampleKey("A");
     SetSequencerValues();
     SampleText("START", -1, 0); 
+    WriteSettingsMarkers();  'The settings of this run, as SETTINGS text markers
     ToolbarSet(40, "Stop Expmt", ToolbarStopExpmt%);
     ToolbarEnable(-1, 0);  ' Disable all buttons
     ToolbarEnable(1, 1);  ' Re-enable Quit button
@@ -318,10 +324,58 @@ Func ToolbarQuit%()
     return 0;
 End
 
+
+'--------------------------------------------------------------------------------
+' HELPER FUNCTIONS
+'--------------------------------------------------------------------------------
+
 ' Set number of test and train block cyles based on block duration and stim frequency
 Proc SetNumTestTrainCycles()
     nDrumTestCycles%   := Round(testBlockDuration * drumFreq);    'Number of drum TEST block cycles
     nDrumTrainCycles%  := Round(trainBlockDuration * drumFreq);   'Number of drum TRAIN block cycles
     nChairTestCycles%  := Round(testBlockDuration * chairFreq);   'Number of drum TEST block cycles
     nChairTrainCycles% := Round(trainBlockDuration * chairFreq);  'Number of drum TRAIN block cycles
+End
+
+'--------------------------------------------------------------------------------
+' SETTINGS MARKERS: the settings of the run, as text markers directly after START
+'
+' Form: SETTINGS v=1;part=<blocks, stim, or opto>;name=value;name=value...
+' Each protocol supplies expName$, SettingsBlocks$(), and SettingsOpto$().
+'--------------------------------------------------------------------------------
+
+' Writes the SETTINGS markers of the run
+Proc WriteSettingsMarkers()
+    WriteSettingsMarker(Print$("part=blocks;exp=%s;rig=%s;code=%s;%s", expName$, rigID$, codeVersion$, SettingsBlocks$()));
+    WriteSettingsMarker(Print$("part=stim;drumAmp=%g;drumFreq=%g;drumPhs=%g;chairAmp=%g;chairFreq=%g;chairPhs=%g",
+        drumAmp, drumFreq, drumPhase, chairAmp, chairFreq, chairPhase));
+    var opto$ := SettingsOpto$();
+    if Len(opto$) > 0 then  'Only the opto protocols give this text
+        WriteSettingsMarker("part=opto;" + opto$);
+    endif;
+End
+
+' Writes one SETTINGS text marker, checks it, and prints it to the Log
+Proc WriteSettingsMarker(text$)
+    const maxMarkerLen% := 200;  'Spike2 drops the characters after this length, with no error
+    var marker$ := "SETTINGS v=1;" + text$;
+    if Len(marker$) > maxMarkerLen% then
+        PrintLog("[ERROR] The next SETTINGS marker has %d characters. The file holds only the first %d.\n", Len(marker$), maxMarkerLen%);
+    endif;
+    if SampleText(marker$, -1, 0) < 0 then
+        PrintLog("[ERROR] The next SETTINGS marker is not in the file.\n");
+    endif;
+    PrintLog("%s\n", marker$);
+End
+
+' Gives 1 if the block list holds one MID block or more, and 0 if not
+Func HasMidBlock%()
+    var i%;
+    var found% := 0;
+    for i% := 0 to Len(blockLabelList$[]) - 1 do
+        if blockLabelList$[i%] = "MID" then
+            found% := 1;
+        endif;
+    next;
+    return found%;
 End

@@ -6,6 +6,9 @@
 ' Set the sequencer file to use for the protocol
 const sequencerFile$ := "sine_protocols/sine_standard.pls";
 
+' Name of the protocol in the SETTINGS markers (exp=)
+const expName$ := "sine-standard";
+
 ' This file is the same for all SINE protocols
 #include "sine_core.s2s"
 
@@ -334,4 +337,22 @@ Proc SaveExpSettingsToFileCommentFive()
         trainingType%, trainBlockDuration, testBlockDuration,
         drumAmp, drumFreq, drumPhase,
         chairAmp, chairFreq, chairPhase);
+End
+
+' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
+Func SettingsBlocks$()
+    const trainWords$[] := {"VORx2", "VORx1", "VORx0", "VORD", "OKR", "none", "NoStimDark", "NoStimLight"};
+    const testWords$[] := {"VORx2", "VORx1", "VORx0", "VORD", "OKR"};
+    var nTrain% := nTrainingBlocks%;
+    if trainingType% = 5 then  'Pretest-Only: no train block runs
+        nTrain% := 0;
+    endif;
+    return Print$("train=%s;test=%s;nTrain=%d;trainDur=%g;nTest=%d;testDur=%g;mid=%d;gap=%g;flash=%g",
+        trainWords$[trainingType%], testWords$[testingType%], nTrain%, trainBlockDuration,
+        nTestBlocks%, testBlockDuration, HasMidBlock%(), gapDur, flashDur);
+End
+
+' Gives the text of the "opto" SETTINGS marker. This protocol has no opto settings
+Func SettingsOpto$()
+    return "";
 End

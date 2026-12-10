@@ -1,0 +1,140 @@
+' ------------------------------------------------------------------------------
+' SCRIPT CONTAINING FUNCTIONS THAT USE WINDOWS
+'
+' Folders, temporary files, and external programs.
+' This file needs no other file of the utils folder.
+' These functions need Spike2 version 10.06 or later.
+' ------------------------------------------------------------------------------
+
+' Name of the folder of this code in the Windows temporary folder
+const tempFolderName$ := "RaymondLabCode2";
+
+' Longest command that ProgRun() is known to accept (CED help)
+const maxCommandLength% := 259;
+
+
+'--------------------------------------------------------------------------------
+' FOLDERS
+'--------------------------------------------------------------------------------
+
+' Makes sure that a folder exists. Makes the folder if it does not exist.
+' Only the last part of the path can be new: "C:/a/b" needs "C:/a".
+' Give the path with no "/" or "\" at its end.
+' Returns 1 if the folder exists at the end, else 0.
+Func EnsureTempFolderExists%(path$)
+    var st%, err%;
+    var old$;
+    if Len(path$) = 0 then  'FilePathSet() opens a dialog for an empty path
+        return 0;
+    endif;
+
+    st% := FileStatus(path$);  '-1 = the name does not exist
+    if st% >= 0 then
+        if (st% band 16) <> 0 then  '16 = the name is a folder
+            return 1;
+        endif;
+        return 0;  'A file has this name
+    endif;
+
+    old$ := FilePath$(0);              'Remember the current folder
+    err% := FilePathSet(path$, 0, 1);  '1 = make the folder. This also changes the current folder
+    if Len(old$) > 0 then
+        if FilePathSet(old$, 0) < 0 then  'Go back to the folder before
+            PrintLog("[ERROR] The current folder did not go back to: %s\n", old$);
+        endif;
+    endif;
+    if err% < 0 then
+        return 0;
+    endif;
+    return 1;
+End
+
+' Gives the path of the folder for temporary files, and makes the folder
+' if it does not exist. The path has no "\" at its end.
+' Windows can delete a file in this folder at any time.
+' Returns an empty text if the folder does not exist at the end.
+Func TempFolder$()
+    var base$ := System$("TEMP");  'The temporary folder of the Windows user
+    var dir$;
+    if Len(base$) = 0 then
+        return "";
+    endif;
+    dir$ := base$ + "\\" + tempFolderName$;
+    if EnsureTempFolderExists%(dir$) = 0 then
+        return "";
+    endif;
+    return dir$;
+End
+
+
+'--------------------------------------------------------------------------------
+' CODE VERSION
+'--------------------------------------------------------------------------------
+
+' Asks git for the version of the code in a repo folder.
+' repoPath$ is the repo folder, or a folder in the repo.
+' The answer has the form of "git describe", for example:
+'   v2025.10.14               the code of a tag
+'   v2025.10.14-55-gf7e7a54   55 commits after the tag, commit f7e7a54
+'   ...-dirty                 a tracked file has a change with no commit
+' Returns "unknown", with an [ERROR] line in the Log, if git gives no answer.
+' Call this function before sampling starts: it waits for git, 5 seconds at most.
+Func ReadCodeVersion$(repoPath$)
+    var ver$ := "unknown";
+    var dir$, out$, cmd$, line$;
+    var h%, fh%, prev%, n%, tries%;
+    var st% := 1;
+
+    dir$ := TempFolder$();
+    if Len(dir$) = 0 then
+        PrintLog("[ERROR] Code version: no folder for temporary files.\n");
+        return ver$;
+    endif;
+    out$ := dir$ + "\\code_version.txt";
+    FileDelete(out$);  'An old answer must not stay
+
+    cmd$ := "cmd /c git -C \"" + repoPath$ + "\" describe --tags --always --dirty > \"" + out$ + "\"";
+    if Len(cmd$) > maxCommandLength% then
+        PrintLog("[ERROR] Code version: the git command has %d characters (maximum %d).\n", Len(cmd$), maxCommandLength%);
+        return ver$;
+    endif;
+
+    h% := ProgRun(cmd$, 0);  '0 = hidden window
+    if h% < 0 then
+        PrintLog("[ERROR] Code version: the git command did not start (code %d).\n", h%);
+        return ver$;
+    endif;
+    while (st% = 1) and (tries% < 50) do  '1 = the program runs
+        Yield(0.1);
+        st% := ProgStatus(h%);
+        tries% += 1;
+    wend;
+    if st% = 1 then
+        ProgKill(h%);
+        PrintLog("[ERROR] Code version: git did not end in 5 seconds.\n");
+        return ver$;
+    endif;
+
+    prev% := View();              'Remember the current view
+    fh% := FileOpen(out$, 8, 0);  'External text file, read only, no window
+    if fh% < 0 then
+        PrintLog("[ERROR] Code version: the answer file did not open: %s\n", out$);
+        return ver$;
+    endif;
+    ReadSetup("", "");  'No separators: Read() gives one complete line
+    n% := Read(line$);
+    ReadSetup();        'Back to the standard separators (this setting is global)
+    FileClose();        'Close the external file
+    if prev% > 0 then
+        View(prev%);
+    endif;
+    FileDelete(out$);
+
+    Trim(line$);
+    if (n% <= 0) or (Len(line$) = 0) then  'Git wrote no line: no git, no repo, or git refused the folder
+        PrintLog("[ERROR] Code version: git gave no answer for the folder: %s\n", repoPath$);
+        return ver$;
+    endif;
+    ver$ := line$;
+    return ver$;
+End

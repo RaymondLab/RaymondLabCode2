@@ -6,6 +6,9 @@
 ' Set the sequencer file to use for the protocol
 const sequencerFile$ := "sine_protocols/sine_test_battery.pls";
 
+' Name of the protocol in the SETTINGS markers (exp=)
+const expName$ := "sine-test-battery";
+
 ' This file is the same for all SINE protocols
 #include "sine_core.s2s"
 
@@ -299,4 +302,22 @@ Proc ParseTestBatteryStringList()
     PrintLog("Test Battery ID List generated:  ", testBatteryIdList%[]);
     PrintLog("Test Battery Label List generated:  ", testBatteryLabelList$[]);
     PrintLog("Test Battery Block List generated:  ", testBatteryBlockList$[]);
+End
+
+' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
+Func SettingsBlocks$()
+    ' The conditions in the order that they run, for example VORD,OKR,VORx2,VORx0
+    var k%, order$;
+    for k% := 1 to nTestTypes% do
+        if k% > 1 then
+            order$ := order$ + ",";
+        endif;
+        order$ := order$ + testBatteryLabelSourceList$[Val(Mid$(testBatteryStringList$, k%, 1))];
+    next;
+    return Print$("order=%s;nTest=%d;testDur=%g;gap=%g;flash=%g", order$, nTestBlocks%, testBlockDuration, gapDur, flashDur);
+End
+
+' Gives the text of the "opto" SETTINGS marker. This protocol has no opto settings
+Func SettingsOpto$()
+    return "";
 End
