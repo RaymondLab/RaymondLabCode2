@@ -424,33 +424,6 @@ Proc UpdateOptoParamsForSequencer()
     ' adjusted DELAY values computed in SetOptoDelays().
 End
 
-Func AddTextMark(samplekey$, blocknumber%)
-    ' Search Index "Marker codes, Colour for" for more info on marker code colors
-    var text$, code%;
-    docase
-        case samplekey$ = "G" then
-            text$ := "GAP";
-            code% := 1;
-        case samplekey$ = "P" then
-            if blockNum% <= Round(2*nTestBlocks%) then
-                pretestBlockNum% := pretestBlockNum% + 1;
-                text$ := "PRE#"+Str$(pretestBlockNum%);
-                code% := 2;
-                
-            else
-                posttestBlockNum% := posttestBlockNum% + 1;
-                text$ := "POST#"+Str$(posttestBlockNum%);
-                code% := 8;
-                
-            endif;
-        case samplekey$ = "T" then
-            trainBlockNum% := trainBlockNum% + 1;
-            text$ := "TRAIN#"+Str$(trainBlockNum%);
-            code% := 4;
-    endcase;
-    return SampleText(text$, -1, code%); 
-End
-
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
     'The train block is chair only in the dark, with the opto stimulus

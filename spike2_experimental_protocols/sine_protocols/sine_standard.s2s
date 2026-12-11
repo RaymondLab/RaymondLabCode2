@@ -244,29 +244,6 @@ Proc SetSequencerValues()
     SampleSeqVar(23, trainingType%);  'TrainTyp
 End
 
-Func AddTextMark(samplekey$, blocknumber%)
-    ' Search Index "Marker codes, Colour for" for more info on marker code colors
-    var text$, code%;
-    var label$ := blockLabelList$[blocknumber%];   ' semantic label set in GenerateStandardBlockList
-    docase
-        case label$ = "GAP" then
-            text$ := "GAP";                            code% := 1;
-        case label$ = "PRE" then
-            pretestBlockNum%  := pretestBlockNum% + 1;
-            text$ := "PRE#"+Str$(pretestBlockNum%);    code% := 2;
-        case label$ = "MID" then
-            midtestBlockNum%  := midtestBlockNum% + 1;
-            text$ := "MID#"+Str$(midtestBlockNum%);    code% := 16;   ' pick any distinct marker code
-        case label$ = "POST" then
-            posttestBlockNum% := posttestBlockNum% + 1;
-            text$ := "POST#"+Str$(posttestBlockNum%);  code% := 8;
-        case label$ = "TRAIN" then
-            trainBlockNum%    := trainBlockNum% + 1;
-            text$ := "TRAIN#"+Str$(trainBlockNum%);    code% := 4;
-    endcase;
-    return SampleText(text$, -1, code%);
-End
-
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
     var nTrain% := nTrainingBlocks%;

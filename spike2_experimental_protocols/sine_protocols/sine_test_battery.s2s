@@ -231,17 +231,6 @@ Proc SetSequencerValues()
     SampleSeqVar(20, gap3SeqSteps);  'Gap3Dur
 End
 
-Func AddTextMark(samplekey$, blocknumber%)
-    ' Search Index "Marker codes, Colour for" for more info on marker code colors
-    var text$, code%;
-    text$ := blockLabelList$[blocknumber%];
-    code% := 2;
-    if samplekey$ = "G" then
-        code% := 1;
-    endif;
-    return SampleText(text$, -1, code%); 
-End
-
 ' Parses testBatteryStringList$ to appropriate arrays
 Proc ParseTestBatteryStringList()
     ' Ensure test battery string list is not empty

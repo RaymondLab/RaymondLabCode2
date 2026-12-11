@@ -226,7 +226,7 @@ Func ToolbarIdle%()
                 upperSampleKey$ := Left$(blockMarkers$, 1);
                 SampleSeqVar(1, 1);  'Mark block as started before the key goes out
                 SampleKey(upperSampleKey$);  'Send SampleKey() command to the 1401 sequencer of the current block's letter marker
-                AddTextMark(upperSampleKey$, blockNum%);
+                AddBlockTextMark(blockNum%);
                 blockNum% := blockNum% + 1;  'Increase the block number by one
                 PrintLog("Sample time: %.4f seconds | Block number: %d of %d | Block marker: %s\n", blockStartTime, blockNum%, nBlocks%, upperSampleKey$);
             else
@@ -419,6 +419,37 @@ Proc GenerateStandardBlockList(m%, n%, pretestOnly%, trainWord$, testWord$)
     PrintLog("\nBlock plan:  %d PRE, %d TRAIN, %d MID, %d POST  (%d blocks, a GAP before each)\n", m%, nTrain%, nMid%, nPost%, nContent%);
     PrintLog("Types:       train = %s, test = %s (%g s), gap = %g s  |  total about %.1f min\n", trainText$, testWord$, testBlockDuration, gapDur, totalSec / 60.0);
     PrintLog("Order:       %s\n", order$);
+End
+
+' Writes the text marker of the block that starts. The text comes from the block label:
+'   GAP                     -> "GAP"
+'   PRE, MID, TRAIN, POST   -> the label with its count, for example "PRE#1"
+'   each other label        -> the label itself (for example "CAL", or a condition of the test battery)
+' The marker code sets the colour of the marker. See "Marker codes, Colour for" in the Spike2 help.
+Proc AddBlockTextMark(blocknumber%)
+    var label$ := blockLabelList$[blocknumber%];
+    var text$ := label$;
+    var code% := 2;
+    docase
+        case label$ = "GAP" then
+            code% := 1;
+        case label$ = "PRE" then
+            pretestBlockNum% := pretestBlockNum% + 1;
+            text$ := "PRE#" + Str$(pretestBlockNum%);
+        case label$ = "MID" then
+            midtestBlockNum% := midtestBlockNum% + 1;
+            text$ := "MID#" + Str$(midtestBlockNum%);
+            code% := 16;
+        case label$ = "POST" then
+            posttestBlockNum% := posttestBlockNum% + 1;
+            text$ := "POST#" + Str$(posttestBlockNum%);
+            code% := 8;
+        case label$ = "TRAIN" then
+            trainBlockNum% := trainBlockNum% + 1;
+            text$ := "TRAIN#" + Str$(trainBlockNum%);
+            code% := 4;
+    endcase;
+    SampleText(text$, -1, code%);
 End
 
 '--------------------------------------------------------------------------------
