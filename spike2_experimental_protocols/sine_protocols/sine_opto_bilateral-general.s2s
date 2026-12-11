@@ -93,7 +93,11 @@ Func UpdateExpmtSettings%(item%)
     var chairFreq_value := DlgValue(12);
     var chairPhase_value := DlgValue(13);
     DlgEnable(0, 9, 10, 12, 13);
-    DlgEnable((trainingType_value% <> 1) and (nTrainingBlocks_value% > 1), 2, 3, 14);
+    DlgEnable(trainingType_value% <> 1, 2, 3);  'The train block fields have no use for "pretest only"
+    DlgEnable((trainingType_value% <> 1) and (nTrainingBlocks_value% > 1), 14);  'A MID test needs two or more train blocks
+    if nTrainingBlocks_value% < 2 then
+        DlgValue(14, 0);  'One train block: no MID test
+    endif;
 
     ' Ensure drumAmp and chairAmp are valid values for the training type
     if (trainingType_value% = 0) or (trainingType_value% = 1) then
@@ -107,6 +111,10 @@ Func UpdateExpmtSettings%(item%)
     endif;
 
     docase
+        case item% = 2 then
+            if nTrainingBlocks_value% > 1 then
+                DlgValue(14, 1);  'Two or more train blocks: MID tests on, as the default
+            endif;
         case item% = 7 then
             if flashDur_value >= gapDur_value then
                 Message("TTL flash duration must be less than Gap duration.");
