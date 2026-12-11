@@ -1,7 +1,38 @@
 ' ------------------------------------------------------------------------------
 ' SINE - CORE SCRIPT USED BY ALL SINE PROTOCOLS (REQUIRES SPIKE2 VERSION 10)
 '
-' Contains variables/functions that are shared by all sine protocols
+' The engine that all sine protocols share: the toolbar functions, the step through
+' the blocks of a run, the drift correction, the markers, and the end of a run.
+' A protocol script includes this file and supplies the items below.
+' See spike2_experimental_protocols/README.md, Part 2.
+'
+' WHAT A PROTOCOL MUST SUPPLY
+'
+' Before the #include line:
+'   const sequencerFile$     Path of its .pls file, from the spike2_experimental_protocols folder
+'   const expName$           Name of the protocol in the SETTINGS markers (exp=)
+'
+' Procedures and functions (the core calls them):
+'   WindowUpdate()           After "New File" made the standard window
+'   SetSequencerValues()     Sends all script values to the sequencer variables.
+'                            At "New File", at "Run Expmt", and at each drift correction
+'   IdleHook()               At each idle call during a run (empty if there is no work)
+'   SettingsBlocks$()        The protocol part of the "blocks" SETTINGS marker
+'   SettingsOpto$()          The text of the "opto" SETTINGS marker, or ""
+'   ExpType$()               The experiment type for the name of the recording
+'
+' At its start, the protocol:
+'   - fills blockList$[], blockLabelList$[], and nBlocks% (GenerateStandardBlockList() does
+'     this for a PRE, TRAIN, MID, POST design);
+'   - calls its own ToolbarStartup(), which sets button 0 to ToolbarIdle%, 1 to ToolbarQuit%,
+'     2 to ToolbarNewFile%, 3 to ToolbarFileComments%, and 40 to ToolbarRunExpmt%,
+'     and disables button 40.
+'
+' Its .pls file:
+'   - keeps V1 (BlockFlg), V100 (DrumTmp), V101 (ChairTmp), and the key R (RESET);
+'   - uses V2 to V21 with the same meaning as the other sine protocols;
+'   - uses V22 and higher for its own values;
+'   - sets BlockFlg to 1 at the start of each block and to 0 at its end.
 ' ------------------------------------------------------------------------------
 
 ' These files are the same for ALL EXPERIMENTAL protocols
