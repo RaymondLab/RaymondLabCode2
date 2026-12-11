@@ -47,7 +47,7 @@ var optoE% := (optoB% = -1) ? -1 : Round(optoB% + halfCycle);
 var optoF% := (optoC% = -1) ? -1 : Round(optoC% + halfCycle); 
 
 ' Initial block list generated from default parameter values
-GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
+GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
 
 ToolbarStartup();
 
@@ -79,7 +79,6 @@ End
 
 ' Updates settings values whenever another value is changed
 Func UpdateExpmtSettings%(item%) 
-    var trainingType_value% := DlgValue(1);
     var nTrainingBlocks_value% := DlgValue(2);
     var trainBlockDuration_value := DlgValue(3);
     var nTestBlocks_value% := DlgValue(4);
@@ -93,21 +92,18 @@ Func UpdateExpmtSettings%(item%)
     var chairFreq_value := DlgValue(12);
     var chairPhase_value := DlgValue(13);
     DlgEnable(0, 9, 10, 12, 13);
-    DlgEnable(trainingType_value% <> 1, 2, 3);  'The train block fields have no use for "pretest only"
-    DlgEnable((trainingType_value% <> 1) and (nTrainingBlocks_value% > 1), 14);  'A MID test needs two or more train blocks
+    DlgEnable(nTrainingBlocks_value% > 1, 14);  'A MID test needs two or more train blocks
     if nTrainingBlocks_value% < 2 then
         DlgValue(14, 0);  'One train block: no MID test
     endif;
 
-    ' Ensure drumAmp and chairAmp are valid values for the training type
-    if (trainingType_value% = 0) or (trainingType_value% = 1) then
-        if (drumAmp_value = 0) or (chairAmp_value = 0) then
-            Message("Zero deg/s is not a valid value for `opto stim` or `pretest only` experiments.\nVelocities wil be reset to default values.");
-            drumAmp_value := -10.0;
-            chairAmp_value := 10.0;
-            DlgValue(8, drumAmp_value);
-            DlgValue(11, chairAmp_value);
-        endif;
+    ' Ensure drumAmp and chairAmp are valid values
+    if (drumAmp_value = 0) or (chairAmp_value = 0) then
+        Message("Zero deg/s is not a valid value for this experiment.\nVelocities wil be reset to default values.");
+        drumAmp_value := -10.0;
+        chairAmp_value := 10.0;
+        DlgValue(8, drumAmp_value);
+        DlgValue(11, chairAmp_value);
     endif;
 
     docase
@@ -121,23 +117,9 @@ Func UpdateExpmtSettings%(item%)
                 DlgValue(7, 0.1 * gapDur_value);
             endif;
         case item% = 8 then
-            docase
-                case (trainingType_value% = 0) or (trainingType_value% = 1) then
-                    DlgValue(11, (-1) * drumAmp_value);
-                case trainingType_value% = 2 then
-                    DlgValue(11, drumAmp_value);
-                case trainingType_value% = 3 then
-                    DlgValue(8, 0.0);
-            endcase;
+            DlgValue(11, (-1) * drumAmp_value);
         case item% = 11 then
-            docase
-                case (trainingType_value% = 0) or (trainingType_value% = 1) then
-                    DlgValue(8, (-1) * chairAmp_value);
-                case trainingType_value% = 2 then
-                    DlgValue(8, chairAmp_value);
-                case trainingType_value% = 3 then
-                    DlgValue(8, 0.0);
-            endcase;
+            DlgValue(8, (-1) * chairAmp_value);
     endcase;
 
     return 1;
@@ -151,7 +133,7 @@ Func ToolbarExpmtSettings%()
     var col1box% := 31;
     var col1width% := col1box% + 12;
     DlgText("Training type:", 4, 2);
-    DlgList(1, 20, "opto stim|pretest only", 9, col1box%-9, 2);
+    DlgLabel(1, "opto stim", col1box%-9, 2);
     DlgText("Number of train blocks:", 4, 3);
     DlgInteger(2, 11, 1, 99999, col1box%, 3, 0);
     DlgText("Train block duration (s):", 4, 4);
@@ -203,7 +185,7 @@ Func ToolbarExpmtSettings%()
     UpdateOptoParamsForSequencer();
 
     ' Re-generate the block list
-    GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
+    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
 
     ' Re-calculate the number of opto stim repeats (it depends on the train block duration)
     SetOptoDelays();
@@ -394,63 +376,6 @@ End
 
 
 '--------------------------------------------------------------------------------
-' GENERATE/UPDATE BLOCK LIST FOR A GIVEN NUMBER OF TEST/TRAINING BLOCKS
-'--------------------------------------------------------------------------------
-Proc GenerateBlockList(m%, n%)
-    var i%;
-    var w% := 0;  ' running write index
-    var midCount%;
-
-    ' One MID test block sits between each pair of TRAIN blocks
-    if (includeMidTests% = 1) and (n% > 1) then
-        midCount% := n% - 1;
-    else
-        midCount% := 0;
-    endif;
-
-    ' Each content block (test/train) is preceded by a GAP -> list length = 2 * content
-    var nContent%;
-    if trainingType% = 1 then
-        nContent% := m%;                        ' pretest-only
-    else
-        nContent% := (2 * m%) + n% + midCount%; ' PRE + POST + TRAIN + MID
-    endif;
-    var experimentTotalListLen% := Round(2 * nContent%);
-
-    resize blockList$[experimentTotalListLen%];
-    resize blockLabelList$[experimentTotalListLen%];
-
-    ' PRE test blocks
-    for i% := 1 to m% do
-        blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP"; w% += 1;
-        blockList$[w%] := "Pp"; blockLabelList$[w%] := "PRE"; w% += 1;
-    next;
-
-    if trainingType% <> 1 then
-        ' TRAIN blocks, with optional MID tests interleaved 
-        for i% := 1 to n% do
-            blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP";   w% += 1;
-            blockList$[w%] := "Tt"; blockLabelList$[w%] := "TRAIN"; w% += 1;
-            if (midCount% > 0) and (i% < n%) then     ' not after the last TRAIN
-                blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP"; w% += 1;
-                blockList$[w%] := "Pp"; blockLabelList$[w%] := "MID"; w% += 1;
-            endif;
-        next;
-
-        ' POST test blocks
-        for i% := 1 to m% do
-            blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP";  w% += 1;
-            blockList$[w%] := "Pp"; blockLabelList$[w%] := "POST"; w% += 1;
-        next;
-    endif;
-
-    nBlocks% := Len(blockList$[]);
-    PrintLog("\nBlock list generated:  ", blockList$[]);
-    PrintLog("Block labels:          ", blockLabelList$[], "\n");
-End
-
-
-'--------------------------------------------------------------------------------
 ' SEND CURRENT SPIKE2 VARIABLE VALUES TO SEQUENCER
 '--------------------------------------------------------------------------------
 Proc SetSequencerValues()
@@ -577,7 +502,7 @@ End
 Func AddTextMark(samplekey$, blocknumber%)
     ' Search Index "Marker codes, Colour for" for more info on marker code colors
     var text$, code%;
-    var label$ := blockLabelList$[blocknumber%];   ' semantic label set in GenerateBlockList
+    var label$ := blockLabelList$[blocknumber%];   ' semantic label set in GenerateStandardBlockList
     docase
         case label$ = "GAP" then
             text$ := "GAP";                            code% := 1;
@@ -599,14 +524,9 @@ End
 
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
-    var train$ := "VORD";  'The train block is chair only in the dark, with the opto stimulus
-    var nTrain% := nTrainingBlocks%;
-    if trainingType% = 1 then  'pretest only: no train block runs
-        train$ := "none";
-        nTrain% := 0;
-    endif;
-    return Print$("train=%s;test=VORD;nTrain=%d;trainDur=%g;nTest=%d;testDur=%g;mid=%d;gap=%g;flash=%g",
-        train$, nTrain%, trainBlockDurationActual, nTestBlocks%, testBlockDuration, HasMidBlock%(), gapDur, flashDur);
+    'The train block is chair only in the dark, with the opto stimulus
+    return Print$("train=VORD;test=VORD;nTrain=%d;trainDur=%g;nTest=%d;testDur=%g;mid=%d;gap=%g;flash=%g",
+        nTrainingBlocks%, trainBlockDurationActual, nTestBlocks%, testBlockDuration, HasMidBlock%(), gapDur, flashDur);
 End
 
 ' Gives the text of the "opto" SETTINGS marker: each value of the "Opto Settings" dialog
@@ -617,11 +537,7 @@ Func SettingsOpto$()
         digpsCycleCount%, digpsDuration%, digpsInterval%, noOpto%);
 End
 
-
 ' Gives the experiment type for the name of the recording (exp-<type>)
 Func ExpType$()
-    if trainingType% = 1 then  'pretest only
-        return "pretest";
-    endif;
     return "optovord";  'The train block is chair only in the dark, with the opto stimulus
 End

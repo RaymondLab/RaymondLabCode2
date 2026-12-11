@@ -17,6 +17,7 @@ nTestBlocks%       := 3;     'Number of pretest/posttest blocks [default 3]
 testBlockDuration  := 45;    'Duration (s) of each pretest/posttest block [default 45.0]
 nTrainingBlocks%   := 1;     'Number of training blocks [default 1]
 trainBlockDuration := 1800;  'Duration (s) of each training block [default 1800.0]
+includeMidTests%   := 0;     'These protocols have no MID test block
 
 ' Re-calculate number of test and train block cyles
 SetNumTestTrainCycles();
@@ -49,7 +50,7 @@ var delayLabels%[1], delayArrLen%, prevStimNum%;
 UpdateOptoParamsForSequencer();
 
 ' Initial block list generated from default parameter values
-GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
+GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
 
 ToolbarStartup();
 
@@ -83,7 +84,6 @@ End
 
 ' Updates settings values whenever another value is changed
 Func UpdateExpmtSettings%(item%) 
-    var trainingType_value% := DlgValue(1);
     var nTrainingBlocks_value% := DlgValue(2);
     var trainBlockDuration_value := DlgValue(3);
     var nTestBlocks_value% := DlgValue(4);
@@ -98,15 +98,13 @@ Func UpdateExpmtSettings%(item%)
     var chairPhase_value := DlgValue(13);
     DlgEnable(0, 2, 9, 10, 12, 13);
 
-    ' Ensure drumAmp and chairAmp are valid values for the training type
-    if (trainingType_value% = 0) or (trainingType_value% = 1) then
-        if (drumAmp_value = 0) or (chairAmp_value = 0) then
-            Message("Zero deg/s is not a valid value for `opto stim` or `pretest only` experiments.\nVelocities wil be reset to default values.");
-            drumAmp_value := -10.0;
-            chairAmp_value := 10.0;
-            DlgValue(8, drumAmp_value);
-            DlgValue(11, chairAmp_value);
-        endif;
+    ' Ensure drumAmp and chairAmp are valid values
+    if (drumAmp_value = 0) or (chairAmp_value = 0) then
+        Message("Zero deg/s is not a valid value for this experiment.\nVelocities wil be reset to default values.");
+        drumAmp_value := -10.0;
+        chairAmp_value := 10.0;
+        DlgValue(8, drumAmp_value);
+        DlgValue(11, chairAmp_value);
     endif;
 
     docase
@@ -116,23 +114,9 @@ Func UpdateExpmtSettings%(item%)
                 DlgValue(7, 0.1 * gapDur_value);
             endif;
         case item% = 8 then
-            docase
-                case (trainingType_value% = 0) or (trainingType_value% = 1) then
-                    DlgValue(11, (-1) * (drumAmp_value / Abs(drumAmp_value)) * Abs(drumAmp_value));
-                case trainingType_value% = 2 then
-                    DlgValue(11, (drumAmp_value / Abs(drumAmp_value)) * Abs(drumAmp_value));
-                case trainingType_value% = 3 then
-                    DlgValue(8, 0.0);
-            endcase;
+            DlgValue(11, (-1) * (drumAmp_value / Abs(drumAmp_value)) * Abs(drumAmp_value));
         case item% = 11 then
-            docase
-                case (trainingType_value% = 0) or (trainingType_value% = 1) then
-                    DlgValue(8, (-1) * (chairAmp_value / Abs(chairAmp_value)) * Abs(chairAmp_value));
-                case trainingType_value% = 2 then
-                    DlgValue(8, (chairAmp_value / Abs(chairAmp_value)) * Abs(chairAmp_value));
-                case trainingType_value% = 3 then
-                    DlgValue(8, 0.0);
-            endcase;
+            DlgValue(8, (-1) * (chairAmp_value / Abs(chairAmp_value)) * Abs(chairAmp_value));
     endcase;
 
     return 1;
@@ -146,7 +130,7 @@ Func ToolbarExpmtSettings%()
     var col1box% := 31;
     var col1width% := col1box% + 12;
     DlgText("Training type:", 4, 2);
-    DlgList(1, 20, "opto stim|pretest only", 9, col1box%-9, 2);
+    DlgLabel(1, "opto stim", col1box%-9, 2);
     DlgText("Number of train blocks:", 4, 3);
     DlgInteger(2, 11, 1, 99999, col1box%, 3, 0);
     DlgText("Train block duration (s):", 4, 4);
@@ -197,7 +181,7 @@ Func ToolbarExpmtSettings%()
     UpdateOptoParamsForSequencer();
 
     ' Re-generate the block list
-    GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
+    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
 
     ' Re-build the opto delay table (it depends on the train block duration)
     SetOptoDelays();
@@ -287,55 +271,6 @@ Func ToolbarOptoSettings%()
     ' Send new variable values to the sequencer
     SetSequencerValues();
     return 1;
-End
-
-
-'--------------------------------------------------------------------------------
-' GENERATE/UPDATE BLOCK LIST FOR A GIVEN NUMBER OF TRAINING BLOCKS
-'--------------------------------------------------------------------------------
-Proc GenerateBlockList(m%, n%)
-    var i%, experimentTotalListLen%;
-    var pretestList$[] := {"Gg", "Pp"};
-    var trainingList$[] := {"Gg", "Tt"};
-    var posttestList$[] := {"Gg", "Pp"};
-    var pretestListLen% := Round(m%*Len(pretestList$[]));
-    var trainingListLen% := Round(n%*Len(trainingList$[]));
-    var posttestListLen% := Round(m%*Len(posttestList$[]));
-
-    if trainingType% = 1 then
-        experimentTotalListLen% := Round(pretestListLen%);
-    else
-        ' Compute total number of blocks for during training section and for the entire experiment
-        experimentTotalListLen% := Round(pretestListLen% + posttestListLen% + trainingListLen%);
-    endif;
-
-    resize blockList$[experimentTotalListLen%];  'Resize blockList$[] array to the required size
-    ' Reset all elements of the block list to empty string values
-    for i% := 0 to experimentTotalListLen%-1 do
-        blockList$[i%] := "";
-    next;
-
-    ' Populate array with blocks
-    for i% := 0 to experimentTotalListLen%-1 step 2 do
-        blockList$[i%] := "Gg";
-        if (i% < pretestListLen%-1) or (i% > pretestListLen%+trainingListLen%-1) then
-            blockList$[i%+1] := "Pp";
-        else
-            blockList$[i%+1] := "Tt";
-        endif;
-    next;
-
-    ' Do a final check to make sure there are no consecutive duplicates
-    for i% := 0 to experimentTotalListLen%-2 do
-        if blockList$[i%] = blockList$[i%+1] then
-            Message("[ERROR] Duplicate blocks found between elements %d and %d!", i%, i%+1);
-            halt
-        endif;
-    next;
-
-    ' Update nBlocks% with current number of total blocks
-    nBlocks% := Len(blockList$[]);
-    PrintLog("\nBlock list generated:  ", blockList$[], "\n");
 End
 
 
@@ -518,14 +453,9 @@ End
 
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
-    var train$ := "VORD";  'The train block is chair only in the dark, with the opto stimulus
-    var nTrain% := nTrainingBlocks%;
-    if trainingType% = 1 then  'pretest only: no train block runs
-        train$ := "none";
-        nTrain% := 0;
-    endif;
-    return Print$("train=%s;test=VORD;nTrain=%d;trainDur=%g;nTest=%d;testDur=%g;mid=%d;gap=%g;flash=%g",
-        train$, nTrain%, trainBlockDurationActual, nTestBlocks%, testBlockDuration, HasMidBlock%(), gapDur, flashDur);
+    'The train block is chair only in the dark, with the opto stimulus
+    return Print$("train=VORD;test=VORD;nTrain=%d;trainDur=%g;nTest=%d;testDur=%g;mid=%d;gap=%g;flash=%g",
+        nTrainingBlocks%, trainBlockDurationActual, nTestBlocks%, testBlockDuration, HasMidBlock%(), gapDur, flashDur);
 End
 
 ' Gives the text of the "opto" SETTINGS marker: each value of the "Opto Settings" dialog
@@ -539,8 +469,5 @@ End
 
 ' Gives the experiment type for the name of the recording (exp-<type>)
 Func ExpType$()
-    if trainingType% = 1 then  'pretest only
-        return "pretest";
-    endif;
     return "optovord";  'The train block is chair only in the dark, with the opto stimulus
 End

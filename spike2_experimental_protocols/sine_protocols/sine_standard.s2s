@@ -13,7 +13,7 @@ const expName$ := "sine-standard";
 #include "sine_core.s2s"
 
 ' Initial block list generated from default parameter values
-GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
+GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, trainingType% = 5);  '5 = Pretest-Only
 
 ToolbarStartup();
 
@@ -198,69 +198,12 @@ Func ToolbarExpmtSettings%()
     CalculateGapSeqSteps();
 
     ' Re-generate the block list
-    GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
+    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, trainingType% = 5);  '5 = Pretest-Only
 
     ' Send new variable values to the sequencer
     SetSequencerValues();
 
     return 1;
-End
-
-
-'--------------------------------------------------------------------------------
-' GENERATE/UPDATE BLOCK LIST FOR A GIVEN NUMBER OF TEST/TRAINING BLOCKS
-'--------------------------------------------------------------------------------
-Proc GenerateBlockList(m%, n%)
-    var i%;
-    var w% := 0;  ' running write index
-    var midCount%;
-
-    ' One MID test block sits between each pair of TRAIN blocks
-    if (includeMidTests% = 1) and (n% > 1) then
-        midCount% := n% - 1;
-    else
-        midCount% := 0;
-    endif;
-
-    ' Each content block (test/train) is preceded by a GAP -> list length = 2 * content
-    var nContent%;
-    if trainingType% = 5 then
-        nContent% := m%;                        ' pretest-only
-    else
-        nContent% := (2 * m%) + n% + midCount%; ' PRE + POST + TRAIN + MID
-    endif;
-    var experimentTotalListLen% := Round(2 * nContent%);
-
-    resize blockList$[experimentTotalListLen%];
-    resize blockLabelList$[experimentTotalListLen%];
-
-    ' PRE test blocks
-    for i% := 1 to m% do
-        blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP"; w% += 1;
-        blockList$[w%] := "Pp"; blockLabelList$[w%] := "PRE"; w% += 1;
-    next;
-
-    if trainingType% <> 5 then
-        ' TRAIN blocks, with optional MID tests interleaved 
-        for i% := 1 to n% do
-            blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP";   w% += 1;
-            blockList$[w%] := "Tt"; blockLabelList$[w%] := "TRAIN"; w% += 1;
-            if (midCount% > 0) and (i% < n%) then     ' not after the last TRAIN
-                blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP"; w% += 1;
-                blockList$[w%] := "Pp"; blockLabelList$[w%] := "MID"; w% += 1;
-            endif;
-        next;
-
-        ' POST test blocks
-        for i% := 1 to m% do
-            blockList$[w%] := "Gg"; blockLabelList$[w%] := "GAP";  w% += 1;
-            blockList$[w%] := "Pp"; blockLabelList$[w%] := "POST"; w% += 1;
-        next;
-    endif;
-
-    nBlocks% := Len(blockList$[]);
-    PrintLog("\nBlock list generated:  ", blockList$[]);
-    PrintLog("Block labels:          ", blockLabelList$[], "\n");
 End
 
 
@@ -297,7 +240,7 @@ End
 Func AddTextMark(samplekey$, blocknumber%)
     ' Search Index "Marker codes, Colour for" for more info on marker code colors
     var text$, code%;
-    var label$ := blockLabelList$[blocknumber%];   ' semantic label set in GenerateBlockList
+    var label$ := blockLabelList$[blocknumber%];   ' semantic label set in GenerateStandardBlockList
     docase
         case label$ = "GAP" then
             text$ := "GAP";                            code% := 1;
