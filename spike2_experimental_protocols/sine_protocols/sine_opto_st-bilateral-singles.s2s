@@ -49,10 +49,6 @@ var seqInterOverhead%  := 4;     'first DIGPC to second DIGPC: DIGPS(3) + DIGPC(
 var delayLabels%[1], delayArrLen%, prevStimNum%, delayVal2%;
 UpdateOptoParamsForSequencer();
 
-' Compute number of sequencer steps for GAP1, GAP2, and GAP3 in the sequencer file
-var halfgapSeqSteps, gap1SeqSteps, gap2SeqSteps, gap3SeqSteps;  'Initialize sequencer file variables
-CalculateGapSeqSteps();
-
 ' Initial block list generated from default parameter values
 GenerateBlockList(nTestBlocks%, nTrainingBlocks%);
 
@@ -292,16 +288,6 @@ Func ToolbarOptoSettings%()
     ' Send new variable values to the sequencer
     SetSequencerValues();
     return 1;
-End
-
-'--------------------------------------------------------------------------------
-' COMPUTE NUMBER OF SEQUENCER STEPS FOR GAP1, GAP2, GAP3 IN SEQUENCER FILE
-'--------------------------------------------------------------------------------
-Proc CalculateGapSeqSteps()
-    halfgapSeqSteps := (gapDur - flashDur) / 2.0;
-    gap1SeqSteps := Round((halfgapSeqSteps * sampleRate / 3.0) - 2.0);
-    gap2SeqSteps := Round((flashDur * sampleRate / 3.0));
-    gap3SeqSteps := Round((halfgapSeqSteps * sampleRate / 3.0) - 1.0);
 End
 
 

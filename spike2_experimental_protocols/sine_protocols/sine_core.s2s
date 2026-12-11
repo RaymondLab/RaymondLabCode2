@@ -25,6 +25,7 @@ var trainingType%      := 0;      'Defines the training type for the experiment 
 var includeMidTests%   := 1;      'Flag variable for defining whether to add mid-test blocks between training blocks [default 1]
 
 ' Gap block parameters
+var halfgapSeqSteps, gap1SeqSteps, gap2SeqSteps, gap3SeqSteps;  'Sequencer steps of the three parts of a gap block
 var gapDur   := 5.0;  'Total duration (in seconds) of each gap block [default 5.0]
 var flashDur := 0.2;  'Duration of TTL flash (in seconds) halfway into each gap block [default 0.2]
 
@@ -68,6 +69,9 @@ var blockStartTime, blockEndTime;
 
 ' Set initial number of test and train block cyles
 SetNumTestTrainCycles();
+
+' Set the initial number of sequencer steps of the gap block
+CalculateGapSeqSteps();
 
 
 '--------------------------------------------------------------------------------
@@ -330,6 +334,15 @@ Proc SetNumTestTrainCycles()
     nDrumTrainCycles%  := Round(trainBlockDuration * drumFreq);   'Number of drum TRAIN block cycles
     nChairTestCycles%  := Round(testBlockDuration * chairFreq);   'Number of drum TEST block cycles
     nChairTrainCycles% := Round(trainBlockDuration * chairFreq);  'Number of drum TRAIN block cycles
+End
+
+' Calculates the number of sequencer steps for GAP1, GAP2, and GAP3 of the gap block in the sequencer file,
+' from the gap duration and the flash duration. See the comments of V18 to V20 in each .pls file.
+Proc CalculateGapSeqSteps()
+    halfgapSeqSteps := (gapDur - flashDur) / 2.0;
+    gap1SeqSteps := Round((halfgapSeqSteps * sampleRate / 3.0) - 2.0);
+    gap2SeqSteps := Round((flashDur * sampleRate / 3.0));
+    gap3SeqSteps := Round((halfgapSeqSteps * sampleRate / 3.0) - 1.0);
 End
 
 '--------------------------------------------------------------------------------
