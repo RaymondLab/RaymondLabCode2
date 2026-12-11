@@ -308,8 +308,6 @@ Proc SetSequencerValues()
     SampleSeqVar(24, digpsInterval%);           'PulInt
     SampleSeqVar(25, digpsCycleCount%);         'PulNCycl
     SampleSeqVar(26, optoEveryNthCycle% - 1);   'EveryNth (minus 1 for Approach 1)
-
-    CheckDelayChange(); 
 End
 
 '--------------------------------------------------------------------------------
@@ -547,6 +545,11 @@ Proc SetOptoDelays()
     SampleSeqTable(delayChannelsC%[], 25000);
     SampleSeqTable(delayValuesD%[], 30000);
     SampleSeqTable(delayChannelsD%[], 35000);
+End
+
+' The core calls this at each idle call during a run
+Proc IdleHook()
+    CheckDelayChange();  'Write a text marker when the opto delay changes
 End
 
 Proc CheckDelayChange()

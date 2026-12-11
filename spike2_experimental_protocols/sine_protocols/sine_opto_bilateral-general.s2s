@@ -499,6 +499,11 @@ Proc UpdateOptoParamsForSequencer()
     ' adjusted DELAY values computed in SetOptoDelays().
 End
 
+' The core calls this at each idle call during a run. This protocol has no work there
+Proc IdleHook()
+    return;
+End
+
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
     'The train block is chair only in the dark, with the opto stimulus

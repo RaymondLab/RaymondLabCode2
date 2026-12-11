@@ -278,6 +278,11 @@ Proc ParseTestBatteryStringList()
     PrintLog("Test Battery Block List generated:  ", testBatteryBlockList$[]);
 End
 
+' The core calls this at each idle call during a run. This protocol has no work there
+Proc IdleHook()
+    return;
+End
+
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
     ' The conditions in the order that they run, for example VORD,OKR,VORx2,VORx0

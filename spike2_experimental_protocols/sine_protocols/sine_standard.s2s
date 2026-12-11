@@ -244,6 +244,11 @@ Proc SetSequencerValues()
     SampleSeqVar(23, trainingType%);  'TrainTyp
 End
 
+' The core calls this at each idle call during a run. This protocol has no work there
+Proc IdleHook()
+    return;
+End
+
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
     var nTrain% := nTrainingBlocks%;

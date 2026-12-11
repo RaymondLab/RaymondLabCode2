@@ -205,6 +205,7 @@ Func ToolbarIdle%()
     endif;
 
     if runFlag% = 1 then  'Check whether the "Run Experiment" button was pressed
+        IdleHook();  'Work of a protocol at each idle call during a run (e.g. its stimulus text markers)
         blockFlag% := SampleSeqVar(1);  'Get the current blockFlag% value from the 1401 sequencer variable
         if blockFlag% <> prevBlockFlag% then  'Set driftFix suspension period after block transitions
             suspendUntil := MaxTime() + (1.0 / chairFreq);  'One stimulus period
