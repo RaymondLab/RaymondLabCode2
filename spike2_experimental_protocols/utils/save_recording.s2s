@@ -1,0 +1,180 @@
+' ------------------------------------------------------------------------------
+' SAVE THE RECORDING
+'
+' Makes a session folder with the name sub-<mouse>_date-<YYYYMMDD>T<HHMMSS>_exp-<type>
+' and writes two files with that name in it:
+'   .smrx  all channels, with the calculated (virtual) channels as stored channels
+'   .smr   the same channels, for the MATLAB tools
+'
+' This file needs: rootpath$ (system_functions.s2s), sampling_window% and ApplyStandardLayout()
+' (sampling_window_config.s2s), and EnsureTempFolderExists%() (system_functions.s2s).
+' Include it after these three files.
+' ------------------------------------------------------------------------------
+
+' Asks for the name and the place, then saves the recording of the sampling window.
+' expType$ is the experiment type for the name (exp-<type>), for example "vorx2".
+' A cancel keeps the recording open and not saved.
+Proc SaveRecording(expType$)
+    var sessionID$, parent$, folder$, base$;
+    var list%[1], nChans%, nSaved%, err%, fh%;
+
+    ' Is there a recording with data?
+    if (sampling_window% <= 0) or (ViewKind(sampling_window%) <> 0) then
+        PrintLog("No recording window: nothing to save.\n");
+        return;
+    endif;
+    View(sampling_window%);
+    if MaxTime() <= 0 then
+        PrintLog("The recording has no data: nothing to save.\n");
+        return;
+    endif;
+
+    ' The name and the place, from the member
+    sessionID$ := AskSessionID$(expType$);
+    if Len(sessionID$) = 0 then
+        PrintLog("[WARNING] Save cancelled. The recording is open and NOT saved.\n");
+        return;
+    endif;
+    parent$ := AskParentFolder$();
+    if Len(parent$) = 0 then
+        PrintLog("[WARNING] Save cancelled. The recording is open and NOT saved.\n");
+        return;
+    endif;
+    if Query(Print$("SAVE RECORDING|The recording gets this name:\n\n%s\n\nA new folder with this name is made in:\n%s", sessionID$, parent$), "Save", "Cancel") = 0 then
+        PrintLog("[WARNING] Save cancelled. The recording is open and NOT saved.\n");
+        return;
+    endif;
+
+    ' The session folder
+    folder$ := parent$ + "\\" + sessionID$;
+    if EnsureTempFolderExists%(folder$) = 0 then
+        PrintLog("[ERROR] The folder could not be made: %s\n", folder$);
+        Message("The folder could not be made:\n%s\n\nThe recording is open and NOT saved. Save it by hand.", folder$);
+        return;
+    endif;
+    base$ := folder$ + "\\" + sessionID$;
+
+    ' Export all channels and the complete time range
+    View(sampling_window%);
+    nChans% := ChanList(list%[]);      'Number of channels in the window, with the virtual channels
+    ExportChanList();                  'Clear the export list
+    ExportChanList(0, MaxTime(), -1);  '-1 = all channels
+
+    err% := FileSaveAs(base$ + ".smrx", 0);  '0 = export to a new data file. The extension gives the file type
+    if err% < 0 then
+        PrintLog("[ERROR] The .smrx file was not saved: %s\n", Error$(err%));
+        Message("The complete .smrx file could not be saved:\n%s\n\nThe normal save dialog of Spike2 opens now.", Error$(err%));
+        FileSaveAs("", -1, 0, "The export failed: save the recording in the normal way");
+        return;
+    endif;
+    PrintLog("Saved: %s.smrx (%d channels)\n", base$, nChans%);
+
+    err% := FileSaveAs(base$ + ".smr", 0);
+    if err% < 0 then
+        PrintLog("[ERROR] The .smr file was not saved: %s\n", Error$(err%));
+        Message("The .smr file could not be saved:\n%s\n\nThe .smrx file is saved.", Error$(err%));
+    else
+        PrintLog("Saved: %s.smr (%d channels)\n", base$, nChans%);
+    endif;
+
+    ' Open the saved file. Close the sampled window only if the saved file has each channel
+    fh% := FileOpen(base$ + ".smrx", 0, 1);  '1 = visible
+    if fh% < 0 then
+        PrintLog("[ERROR] The saved file did not open: %s\n", Error$(fh%));
+        Message("The saved .smrx file did not open.\nThe sampled recording stays open. Do not close it before you check the saved file.");
+        return;
+    endif;
+    nSaved% := ChanList(list%[]);
+    if nSaved% < nChans% then
+        PrintLog("[ERROR] The saved file has %d channels, and the recording has %d.\n", nSaved%, nChans%);
+        Message("The saved file has %d channels, and the recording has %d.\nThe sampled recording stays open. Save it by hand.", nSaved%, nChans%);
+        return;
+    endif;
+    
+    ' Give the saved file the look of the sampling window, and save the look in the .s2rx file
+    ApplyStandardLayout();
+    CopyChannelView(sampling_window%, fh%);  'The visible channels and the y ranges of the sampling window
+    XRange(0, MaxTime());  'Show the complete recording
+    if FileSaveResource(base$ + ".s2rx") < 0 then
+        PrintLog("[WARNING] The .s2rx file with the look of the recording was not saved.\n");
+    endif;
+
+    View(sampling_window%);
+    FileClose(0, -1);  '-1 = no save and no question. The saved file holds the data
+    FrontView(fh%);
+    PrintLog("The saved .smrx file is open. The sampled window is closed.\n\n");
+End
+
+' Asks for the mouse name and gives the name of the recording (the session ID).
+' The current view must be the sampled window. Gives an empty text if the member cancels.
+Func AskSessionID$(expType$)
+    var mouse$;
+    var ok% := 1;
+    var s%, m%, h%, d%, mon%, y%;
+
+    while (ok% = 1) and (Len(mouse$) = 0) do
+        DlgCreate("SAVE RECORDING");
+        DlgString(1, "Mouse name (letters and digits only):", 30, "a-zA-Z0-9");
+        ok% := DlgShow(mouse$);
+    wend;
+    if ok% = 0 then
+        return "";
+    endif;
+
+    ' The date and time when sampling started
+    FileTimeDate(s%, m%, h%, d%, mon%, y%);
+    if y% = 0 then  'Spike2 gave no time
+        TimeDate(s%, m%, h%, d%, mon%, y%);
+        PrintLog("[WARNING] The recording has no start time. The name gets the time of this moment.\n");
+    endif;
+    return Print$("sub-%s_date-%04d%02d%02dT%02d%02d%02d_exp-%s", mouse$, y%, mon%, d%, h%, m%, s%, expType$);
+End
+
+' Asks for the folder where the session folder is made. Gives the path with no "\" at its end,
+' or an empty text if the member cancels.
+Func AskParentFolder$()
+    var path$;
+    if FilePathSet(FilePath$(-1), 0, "Select the folder where the new session folder is made", 1) < 0 then
+        FilePathSet(rootpath$, 0);
+        return "";
+    endif;
+    path$ := FilePath$(0);
+    FilePathSet(rootpath$, 0);  'The current folder goes back to the repo folder
+    if (Right$(path$, 1) = "\\") or (Right$(path$, 1) = "/") then
+        path$ := Left$(path$, Len(path$) - 1);
+    endif;
+    return path$;
+End
+
+' Copies the visible state and the y range of each channel from one time view to a second time view.
+' It finds the channel in the second view by its title. A channel with no partner does not change.
+' The second view is the current view at the end.
+Proc CopyChannelView(fromView%, toView%)
+    var list%[101], i%, ch%, toCh%, kind%, vis%;
+    var title$, lo, hi;
+    View(fromView%);
+    ChanList(list%[]);  'Element 0 = the number of channels, then the channel numbers
+    for i% := 1 to list%[0] do
+        View(fromView%);
+        ch% := list%[i%];
+        title$ := ChanTitle$(ch%);
+        kind% := ChanKind(ch%);
+        vis% := ChanVisible(ch%);
+        lo := YLow(ch%);
+        hi := YHigh(ch%);
+
+        View(toView%);
+        toCh% := ChanWithTitle%(title$);
+        if (Len(title$) > 0) and (toCh% > 0) then
+            if vis% = 1 then
+                ChanShow(toCh%);
+            else
+                ChanHide(toCh%);
+            endif;
+            if ((kind% = 1) or (kind% = 9)) and (hi > lo) then  '1 = Waveform, 9 = RealWave
+                YRange(toCh%, lo, hi);
+            endif;
+        endif;
+    next;
+    View(toView%);
+End

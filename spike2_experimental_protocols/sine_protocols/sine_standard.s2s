@@ -344,3 +344,9 @@ End
 Func SettingsOpto$()
     return "";
 End
+
+' Gives the experiment type for the name of the recording (exp-<type>)
+Func ExpType$()
+    const typeWords$[] := {"vorx2", "vorx1", "vorx0", "vord", "okr", "pretest", "nostimdark", "nostimlight"};
+    return typeWords$[trainingType%];
+End

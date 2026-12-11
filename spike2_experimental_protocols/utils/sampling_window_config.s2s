@@ -58,6 +58,103 @@ Proc SetYRange(ch%, low, high)
     endif;
 End
 
+' Returns the number of the channel with this title in the current time view, or 0 if no channel has the title.
+' The comparison is case sensitive: "HTVEL" is not "htvel".
+Func ChanWithTitle%(title$)
+    var list%[101], i%;
+    var found% := 0;
+    ChanList(list%[]);  'Element 0 = the number of channels, then the channel numbers
+    for i% := 1 to list%[0] do
+        if (found% = 0) and (ChanTitle$(list%[i%]) = title$) then
+            found% := list%[i%];
+        endif;
+    next;
+    return found%;
+End
+
+' Sets the standard look of the current time view: colours, font, channel order, hidden channels,
+' y ranges, and cursors. It finds each channel by its title, so it works in the sampling window and
+' in a saved recording (the calculated channels have different channel numbers there).
+Proc ApplyStandardLayout()
+    var list$;
+    var chHTVELcom% := ChanWithTitle%("HTVEL");
+    var chHHVELcom% := ChanWithTitle%("HHVEL");
+    var chHTPOScom% := ChanWithTitle%("HTPOS");
+    var chHHPOScom% := ChanWithTitle%("HHPOS");
+    var chEye1%     := ChanWithTitle%("hepos1");
+    var chEye2%     := ChanWithTitle%("hepos2");
+    var chDrumPos%  := ChanWithTitle%("htpos");
+    var chChairPos% := ChanWithTitle%("hhpos");
+    var chDrumVel%  := ChanWithTitle%("htvel");
+    var chChairVel% := ChanWithTitle%("hhvel");
+    var chDrumTalk%  := ChanWithTitle%("htposTalk");
+    var chChairTalk% := ChanWithTitle%("hhposTalk");
+
+    ViewColourSet(0, .87, .87, .87);  'Sets the background color
+    FontSet("Verdana", 8, 0);  'Sets the font type and size
+
+    ' Ensure the standard channels are visible and in default order
+    list$ := AddToList$("", chEye1%);
+    list$ := AddToList$(list$, chEye2%);
+    list$ := AddToList$(list$, chDrumPos%);
+    list$ := AddToList$(list$, chChairPos%);
+    list$ := AddToList$(list$, chDrumVel%);
+    list$ := AddToList$(list$, chChairVel%);
+    list$ := AddToList$(list$, chDrumTalk%);
+    list$ := AddToList$(list$, chChairTalk%);
+    ChanShow(-1);
+    ChanOrder(0, -1, list$ + ",11,12,13,14,15,30,31");
+
+    ' Hide channels not used for most protocols
+    list$ := AddToList$("", chDrumTalk%);
+    list$ := AddToList$(list$, chChairTalk%);
+    list$ := AddToList$(list$, chHTPOScom%);
+    list$ := AddToList$(list$, chHHPOScom%);
+    if Len(list$) > 0 then
+        ChanHide(list$ + ",12,13,14,15");
+    endif;
+
+    ' Initial y-ranges for all channels
+    SetYRange(chHTVELcom%, -10.25, 10.25);
+    SetYRange(chHHVELcom%, -10.25, 10.25);
+    SetYRange(chHTPOScom%, -3.25, 3.25);
+    SetYRange(chHHPOScom%, -3.25, 3.25);
+    SetYRange(chEye1%, -5, 5);
+    SetYRange(chEye2%, -5, 5);
+    SetYRange(chDrumPos%, -3.25, 3.25);
+    SetYRange(chChairPos%, -3.25, 3.25);
+    SetYRange(chDrumVel%, -10.25, 10.25);
+    SetYRange(chChairVel%, -10.25, 10.25);
+
+    ' Set channel colors: black, then blue for the drum and red for the chair
+    ChanColourSet("1..17", 1, 0, 0, 0);
+    list$ := AddToList$("", chHTVELcom%);
+    list$ := AddToList$(list$, chHTPOScom%);
+    list$ := AddToList$(list$, chDrumPos%);
+    list$ := AddToList$(list$, chDrumVel%);
+    list$ := AddToList$(list$, chDrumTalk%);
+    if Len(list$) > 0 then
+        ChanColourSet(list$, 1, 0.15, 0.15, 0.6);
+    endif;
+    list$ := AddToList$("", chHHVELcom%);
+    list$ := AddToList$(list$, chHHPOScom%);
+    list$ := AddToList$(list$, chChairPos%);
+    list$ := AddToList$(list$, chChairVel%);
+    list$ := AddToList$(list$, chChairTalk%);
+    if Len(list$) > 0 then
+        ChanColourSet(list$, 1, 0.6, 0.15, 0.15);
+    endif;
+
+    ' Add horizontal cursors to key velocity channels
+    if chDrumVel% > 0 then HCursorNew(chDrumVel%, 0.0); endif;
+    if chChairVel% > 0 then HCursorNew(chChairVel%, 0.0); endif;
+    if chHTVELcom% > 0 then HCursorNew(chHTVELcom%, 0.0); endif;
+    if chHHVELcom% > 0 then HCursorNew(chHHVELcom%, 0.0); endif;
+
+    ' Displays TextMark channel as text labels rather than colored squares
+    DrawMode(30, 14);
+End
+
 ' Returns the expression text for the source channel of a "from:NAME" setting.
 Func GetFromExpr$(name$)
     docase
@@ -231,8 +328,6 @@ End
 
 ' Configures the sampling window channels, layout, appearance, etc.
 Proc WindowSetup()
-    var list$;
-
     ' Ensure the ports have allowed values
     CheckIfValidPortKind("htpos", htpos_port$, "neq", "none");     'htpos and hhpos are required for driftFix%()
     CheckIfValidPortKind("hhpos", hhpos_port$, "neq", "none");
@@ -340,8 +435,6 @@ Proc WindowSetup()
         Message("A new data file could not be made:\n%s", Error$(sampling_window%));
         halt;
     endif;
-    ViewColourSet(0, .87, .87, .87);  'Sets the background color
-    FontSet("Verdana", 8, 0);  'Sets the font type and size
 
     ' htpos talker channel: adjust scaling and offset
     if GetPortKind$(htpos_port$) = "talker" then
@@ -391,67 +484,9 @@ Proc WindowSetup()
             1, "deg/s", "HHVEL", "Chair velocity command derived from " + Mid$(HHVELcom_port$, 6));
     endif;
 
-    ' Ensure the standard channels are visible and in default order
-    list$ := AddToList$("", hepos1_ch%);
-    list$ := AddToList$(list$, hepos2_ch%);
-    list$ := AddToList$(list$, htpos_ch%);
-    list$ := AddToList$(list$, hhpos_ch%);
-    list$ := AddToList$(list$, htvel_ch%);
-    list$ := AddToList$(list$, hhvel_ch%);
-    list$ := AddToList$(list$, htposTalk_ch%);
-    list$ := AddToList$(list$, hhposTalk_ch%);
-    ChanShow(-1);
-    ChanOrder(0, -1, list$ + ",11,12,13,14,15,30,31");
+    ' Standard look of the window: colours, font, channel order, hidden channels, y ranges, cursors
+    ApplyStandardLayout();
 
-    ' Hide channels not used for most protocols
-    list$ := AddToList$("", htposTalk_ch%);
-    list$ := AddToList$(list$, hhposTalk_ch%);
-    list$ := AddToList$(list$, HTPOScom_ch%);
-    list$ := AddToList$(list$, HHPOScom_ch%);
-    if Len(list$) > 0 then
-        ChanHide(list$ + ",12,13,14,15");
-    endif;
-
-    ' Initial y-ranges for all channels
-    SetYRange(HTVELcom_ch%, -10.25, 10.25);
-    SetYRange(HHVELcom_ch%, -10.25, 10.25);
-    SetYRange(HTPOScom_ch%, -3.25, 3.25);
-    SetYRange(HHPOScom_ch%, -3.25, 3.25);
-    SetYRange(hepos1_ch%, -5, 5);
-    SetYRange(hepos2_ch%, -5, 5);
-    SetYRange(htpos_ch%, -3.25, 3.25);
-    SetYRange(hhpos_ch%, -3.25, 3.25);
-    SetYRange(htvel_ch%, -10.25, 10.25);
-    SetYRange(hhvel_ch%, -10.25, 10.25);
-    
     ' Initial x-range for all channels
     XRange(0, 60);
-
-    ' Set channel colors: black, then blue for the drum and red for the chair
-    ChanColourSet("1..17", 1, 0, 0, 0);
-    list$ := AddToList$("", HTVELcom_ch%);
-    list$ := AddToList$(list$, HTPOScom_ch%);
-    list$ := AddToList$(list$, htpos_ch%);
-    list$ := AddToList$(list$, htvel_ch%);
-    list$ := AddToList$(list$, htposTalk_ch%);
-    if Len(list$) > 0 then
-        ChanColourSet(list$, 1, 0.15, 0.15, 0.6);
-    endif;
-    list$ := AddToList$("", HHVELcom_ch%);
-    list$ := AddToList$(list$, HHPOScom_ch%);
-    list$ := AddToList$(list$, hhpos_ch%);
-    list$ := AddToList$(list$, hhvel_ch%);
-    list$ := AddToList$(list$, hhposTalk_ch%);
-    if Len(list$) > 0 then
-        ChanColourSet(list$, 1, 0.6, 0.15, 0.15);
-    endif;
-
-    ' Add horizontal cursors to key velocity channels
-    if htvel_ch% > 0 then HCursorNew(htvel_ch%, 0.0); endif;
-    if hhvel_ch% > 0 then HCursorNew(hhvel_ch%, 0.0); endif;
-    if HTVELcom_ch% > 0 then HCursorNew(HTVELcom_ch%, 0.0); endif;
-    if HHVELcom_ch% > 0 then HCursorNew(HHVELcom_ch%, 0.0); endif;
-    
-    ' Displays TextMark channel as text labels rather than colored squares
-    DrawMode(30, 14);
 End

@@ -194,3 +194,8 @@ End
 Func SettingsOpto$()
     return "";
 End
+
+' Gives the experiment type for the name of the recording (exp-<type>)
+Func ExpType$()
+    return "calibration";
+End

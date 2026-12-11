@@ -578,3 +578,11 @@ Func SettingsOpto$()
         typeWords$[optoTrainingType%], timingWords$[optoTimingOrder%], optoEveryNthCycle%,
         digpsCycleCount%, digpsDuration%, digpsInterval%);
 End
+
+' Gives the experiment type for the name of the recording (exp-<type>)
+Func ExpType$()
+    if trainingType% = 1 then  'pretest only
+        return "pretest";
+    endif;
+    return "optovord";  'The train block is chair only in the dark, with the opto stimulus
+End

@@ -9,6 +9,7 @@
 #include "../utils/read_rig_params.s2s"
 #include "../utils/sampling_window_config.s2s"
 #include "../utils/unit_conversion_functions.s2s"
+#include "../utils/save_recording.s2s"
 
 ' Version of the repo code. The SETTINGS markers of each recording hold it as "code="
 var codeVersion$ := ReadCodeVersion$(rootpath$);
@@ -314,6 +315,7 @@ Func ToolbarQuit%()
     endif;
     SampleStop();
     PrintLog("QUIT: sampling stopped.\n\n");
+    SaveRecording(ExpType$());
     return 0;
 End
 
