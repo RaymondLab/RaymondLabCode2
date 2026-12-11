@@ -12,9 +12,15 @@ const expName$ := "sine-standard";
 ' This file is the same for all SINE protocols
 #include "sine_core.s2s"
 
-' Initial block list generated from default parameter values
-GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, trainingType% = 5);  '5 = Pretest-Only
+' Words for the training types and the testing types (the SETTINGS menu and marker and the Log use them)
+const trainList$    := "VORx2-GainUp|VORx1|VORx0-GainDown|VORD|OKR|Pretest-Only|NoStim-Dark|NoStim-Light";
+const trainWords$[] := {"VORx2", "VORx1", "VORx0", "VORD", "OKR", "none", "NoStimDark", "NoStimLight"};
+const testList$    := "VORx2-GainUp|VORx1|VORx0-GainDown|VORD|OKR";
+const testWords$[] := {"VORx2", "VORx1", "VORx0", "VORD", "OKR"};
 
+' Initial block list generated from default parameter values
+GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, trainingType% = 5,  '5 = Pretest-Only
+        trainWords$[trainingType%], testWords$[testingType%]); 
 ToolbarStartup();
 
 
@@ -144,7 +150,7 @@ Func ToolbarExpmtSettings%()
     var col1box% := 31;
     var col1width% := col1box% + 12;
     DlgText("Training type:", 4, 2);
-    DlgList(1, 20, "VORx2-GainUp|VORx1|VORx0-GainDown|VORD|OKR|Pretest-Only|NoStim-Dark|NoStim-Light", 9, col1box%-9, 2);
+    DlgList(1, 20, trainList$, 9, col1box%-9, 2);
     DlgText("Number of train blocks:", 4, 3);
     DlgInteger(2, 11, 1, 99999, col1box%, 3, 0);
     DlgText("Train block duration (s):", 4, 4);
@@ -181,7 +187,7 @@ Func ToolbarExpmtSettings%()
     ' TODO: Temporary addition of Testing type field (should be properly integrated later)
     ' Numbering of includeMidTests% needs to also be properly integrated later
     DlgText("Testing type:", 4, 6);
-    DlgList(15, 20, "VORx2-GainUp|VORx1|VORx0-GainDown|VORD|OKR", 9, col1box%-9, 6);
+    DlgList(15, 20, testList$, 9, col1box%-9, 6);
      
     DlgAllow(0x3ff, ToolbarIdle%, UpdateExpmtSettings%);  'Allow all, no idle, update settings function
     var gp1% := DlgGroup("General Parameters", 2, 1, col1width%, 12.5);
@@ -198,7 +204,8 @@ Func ToolbarExpmtSettings%()
     CalculateGapSeqSteps();
 
     ' Re-generate the block list
-    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, trainingType% = 5);  '5 = Pretest-Only
+    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, trainingType% = 5,  '5 = Pretest-Only
+        trainWords$[trainingType%], testWords$[testingType%]); 
 
     ' Send new variable values to the sequencer
     SetSequencerValues();
@@ -262,8 +269,6 @@ End
 
 ' Gives the protocol part of the "blocks" SETTINGS marker. The core adds exp, rig, and code
 Func SettingsBlocks$()
-    const trainWords$[] := {"VORx2", "VORx1", "VORx0", "VORD", "OKR", "none", "NoStimDark", "NoStimLight"};
-    const testWords$[] := {"VORx2", "VORx1", "VORx0", "VORD", "OKR"};
     var nTrain% := nTrainingBlocks%;
     if trainingType% = 5 then  'Pretest-Only: no train block runs
         nTrain% := 0;

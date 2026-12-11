@@ -47,7 +47,7 @@ var optoE% := (optoB% = -1) ? -1 : Round(optoB% + halfCycle);
 var optoF% := (optoC% = -1) ? -1 : Round(optoC% + halfCycle); 
 
 ' Initial block list generated from default parameter values
-GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
+GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0, "VORD", "VORD");
 
 ToolbarStartup();
 
@@ -185,7 +185,7 @@ Func ToolbarExpmtSettings%()
     UpdateOptoParamsForSequencer();
 
     ' Re-generate the block list
-    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
+    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0, "VORD", "VORD");
 
     ' Re-calculate the number of opto stim repeats (it depends on the train block duration)
     SetOptoDelays();

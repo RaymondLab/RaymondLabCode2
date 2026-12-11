@@ -50,7 +50,7 @@ var delayLabels%[1], delayArrLen%, prevStimNum%;
 UpdateOptoParamsForSequencer();
 
 ' Initial block list generated from default parameter values
-GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
+GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0, "VORD", "VORD");
 
 ToolbarStartup();
 
@@ -181,7 +181,7 @@ Func ToolbarExpmtSettings%()
     UpdateOptoParamsForSequencer();
 
     ' Re-generate the block list
-    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0);
+    GenerateStandardBlockList(nTestBlocks%, nTrainingBlocks%, 0, "VORD", "VORD");
 
     ' Re-build the opto delay table (it depends on the train block duration)
     SetOptoDelays();

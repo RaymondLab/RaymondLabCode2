@@ -350,7 +350,8 @@ End
 '   If includeMidTests% is 1, a MID test block is between each two TRAIN blocks.
 ' m% = number of test blocks before and after. n% = number of train blocks.
 ' pretestOnly% = 1 gives the PRE test blocks only.
-Proc GenerateStandardBlockList(m%, n%, pretestOnly%)
+' trainWord$ and testWord$ = the train type and the test type, for the Log only.
+Proc GenerateStandardBlockList(m%, n%, pretestOnly%, trainWord$, testWord$)
     var i%;
     var w% := 0;  ' running write index
     var midCount%;
@@ -397,10 +398,27 @@ Proc GenerateStandardBlockList(m%, n%, pretestOnly%)
             blockList$[w%] := "Pp"; blockLabelList$[w%] := "POST"; w% += 1;
         next;
     endif;
-
     nBlocks% := Len(blockList$[]);
-    PrintLog("\nBlock list generated:  ", blockList$[]);
-    PrintLog("Block labels:          ", blockLabelList$[], "\n");
+    
+    ' Write a summary that a member can check before the run
+    var nTrain% := n%;
+    var nMid% := midCount%;
+    var nPost% := m%;
+    var trainText$ := Print$("%s (%g s)", trainWord$, trainBlockDuration);
+    if pretestOnly% = 1 then
+        nTrain% := 0;
+        nMid% := 0;
+        nPost% := 0;
+        trainText$ := "none";
+    endif;
+    var totalSec := ((m% + nMid% + nPost%) * testBlockDuration) + (nTrain% * trainBlockDuration) + (nContent% * gapDur);
+    var order$ := "";
+    for i% := 1 to experimentTotalListLen% - 1 step 2 do  'Each second entry is a block that is not a GAP
+        order$ := order$ + blockLabelList$[i%] + " ";
+    next;
+    PrintLog("\nBlock plan:  %d PRE, %d TRAIN, %d MID, %d POST  (%d blocks, a GAP before each)\n", m%, nTrain%, nMid%, nPost%, nContent%);
+    PrintLog("Types:       train = %s, test = %s (%g s), gap = %g s  |  total about %.1f min\n", trainText$, testWord$, testBlockDuration, gapDur, totalSec / 60.0);
+    PrintLog("Order:       %s\n", order$);
 End
 
 '--------------------------------------------------------------------------------
