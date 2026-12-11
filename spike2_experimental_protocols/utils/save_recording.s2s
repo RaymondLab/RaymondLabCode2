@@ -5,6 +5,7 @@
 ' and writes two files with that name in it:
 '   .smrx  all channels, with the calculated (virtual) channels as stored channels
 '   .smr   the same channels, for the MATLAB tools
+'   _log.txt  the text of the Log view
 '
 ' This file needs: rootpath$ (system_functions.s2s), sampling_window% and ApplyStandardLayout()
 ' (sampling_window_config.s2s), and EnsureTempFolderExists%() (system_functions.s2s).
@@ -65,6 +66,7 @@ Proc SaveRecording(expType$)
         PrintLog("[ERROR] The .smrx file was not saved: %s\n", Error$(err%));
         Message("The complete .smrx file could not be saved:\n%s\n\nThe normal save dialog of Spike2 opens now.", Error$(err%));
         FileSaveAs("", -1, 0, "The export failed: save the recording in the normal way");
+        SaveLog(base$ + "_log.txt");
         return;
     endif;
     PrintLog("Saved: %s.smrx (%d channels)\n", base$, nChans%);
@@ -82,12 +84,14 @@ Proc SaveRecording(expType$)
     if fh% < 0 then
         PrintLog("[ERROR] The saved file did not open: %s\n", Error$(fh%));
         Message("The saved .smrx file did not open.\nThe sampled recording stays open. Do not close it before you check the saved file.");
+        SaveLog(base$ + "_log.txt");
         return;
     endif;
     nSaved% := ChanList(list%[]);
     if nSaved% < nChans% then
         PrintLog("[ERROR] The saved file has %d channels, and the recording has %d.\n", nSaved%, nChans%);
         Message("The saved file has %d channels, and the recording has %d.\nThe sampled recording stays open. Save it by hand.", nSaved%, nChans%);
+        SaveLog(base$ + "_log.txt");
         return;
     endif;
     
@@ -103,6 +107,7 @@ Proc SaveRecording(expType$)
     FileClose(0, -1);  '-1 = no save and no question. The saved file holds the data
     FrontView(fh%);
     PrintLog("The saved .smrx file is open. The sampled window is closed.\n\n");
+    SaveLog(base$ + "_log.txt");
 End
 
 ' Asks for the mouse name and gives the name of the recording (the session ID).
@@ -177,4 +182,17 @@ Proc CopyChannelView(fromView%, toView%)
         endif;
     next;
     View(toView%);
+End
+
+' Saves the text of the Log view to a text file. The Log view does not change.
+Proc SaveLog(path$)
+    var prev% := View();  'Remember the current view
+    var err%;
+    PrintLog("Log saved: %s\n", path$);  'Before the save, so that the file holds this line
+    View(LogHandle());
+    err% := FileSaveAs(path$, 1, 1);  '1 = text file. 1 = no question if the file exists
+    View(prev%);
+    if err% < 0 then
+        PrintLog("[ERROR] The Log was NOT saved: %s\n", Error$(err%));
+    endif;
 End
