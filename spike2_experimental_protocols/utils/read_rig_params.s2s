@@ -10,18 +10,8 @@
 ' Each setting goes into the script variable with the same name.
 ' ------------------------------------------------------------------------------
 
-' Define the parent directory all other paths will be relative to
-const rootpath$ := "C:/Users/Public/RaymondLabCode2/spike2_experimental_protocols";
-
 ' Path of the rig settings file
 var rigSettingsFile$ := rootpath$ + "/../machine_settings.txt";
-FilePathSet(rootpath$, 0);
-
-' Clear log
-var oldView% := View(LogHandle());  'Make the log the current view
-EditSelectAll();                    'Select all text in the log
-EditClear();                        'Clear the selected text
-View(oldView%);                     'Return to the previous view
 
 ' Initialize RigParams variables
 var drumVelocity2Voltage, drumVelocityOffsetInitial, drumVelocityOffset, drumPhaseActual, drumPosition2Voltage, drumPositionOffsetInitial;

@@ -5,9 +5,11 @@
 ' ------------------------------------------------------------------------------
 
 ' These files are the same for ALL EXPERIMENTAL protocols
+#include "../utils/system_functions.s2s"
 #include "../utils/read_rig_params.s2s"
 #include "../utils/sampling_window_config.s2s"
 #include "../utils/unit_conversion_functions.s2s"
+#include "../utils/save_recording.s2s"
 
 ' Drum stimulus parameters
 var drumAmp := 10.0;  'In deg/s
