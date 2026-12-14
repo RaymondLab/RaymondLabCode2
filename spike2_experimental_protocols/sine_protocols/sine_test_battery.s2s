@@ -44,9 +44,7 @@ ToolbarStartup();
 '--------------------------------------------------------------------------------
 ' Updates sampling window with protocol-specific configuration
 Proc WindowUpdate()
-    ChanShow("12..15");
-    ChanHide("v1", "v2");
-    'ChanHide("1,5,6,7,10", "v1", "v2", "14,15");
+    ' None
 End
 
 ' Initializes and enables our toolbar functions
