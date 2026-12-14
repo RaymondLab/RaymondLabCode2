@@ -3,8 +3,16 @@
 '
 ' Folders, temporary files, and external programs.
 ' This file needs no other file of the utils folder.
-' These functions need Spike2 version 10.06 or later.
+' These functions need Spike2 version 10.
+' The first lines of this file stop the script if Spike2 is older than minSpike2Version%.
 ' ------------------------------------------------------------------------------
+
+' Oldest Spike2 version that these scripts are tested with, times 100 (1027 = version 10.27)
+const minSpike2Version% := 1027;
+if App(-1) < minSpike2Version% then  'App(-1) = the version of this Spike2, times 100
+    Message("This Spike2 is version %.2f.\nThese protocols need version %.2f or later.\n\nUpdate Spike2, then start the script again.", App(-1) / 100.0, minSpike2Version% / 100.0);
+    Halt;
+endif;
 
 ' Define the parent directory all other paths will be relative to
 const rootpath$ := "C:/Users/Public/RaymondLabCode2/spike2_experimental_protocols";

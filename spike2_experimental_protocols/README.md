@@ -18,7 +18,7 @@ the same folder and use the same `utils` files, but they are not described here 
 
 | Item | Detail |
 |---|---|
-| Spike2 | Version 10.06 or later |
+| Spike2 | Version 10.27 or later. A protocol stops at the start, with a message, on an older version. |
 | Hardware | A CED Power1401 that drives the drum and the chair and reads the eye, drum, and chair signals |
 | This code | At exactly `C:\Users\Public\RaymondLabCode2`. The path is fixed in the code. |
 | Git for Windows | Lets each recording store the version of the code. Without it the recording says `code=unknown`. |
