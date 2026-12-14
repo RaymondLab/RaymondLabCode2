@@ -8,10 +8,14 @@
 '   - names are case sensitive, and each name occurs one time only
 '
 ' Each setting goes into the script variable with the same name.
+' After a load with no error, the file is copied to the folder above the repo as a backup.
 ' ------------------------------------------------------------------------------
 
 ' Path of the rig settings file
 var rigSettingsFile$ := rootpath$ + "/../machine_settings.txt";
+
+' Path of the backup copy of the rig settings file, in the folder above the repo
+var rigSettingsBackup$ := rootpath$ + "/../../RaymondLabCode2_machine_settings_backup.txt";
 
 ' Initialize RigParams variables
 var drumVelocity2Voltage, drumVelocityOffsetInitial, drumVelocityOffset, drumPhaseActual, drumPosition2Voltage, drumPositionOffsetInitial;
@@ -265,4 +269,17 @@ Proc LoadRigParams()
     endif;
 
     PrintLog("Loading of rig parameters from file is complete! (%d settings in the file)\n", n%);
+    BackupRigSettings();
+End
+
+' Copies the rig settings file to the folder above the repo.
+' LoadRigParams() calls this only after a load with no error, so a damaged file
+' does not replace a good backup. A failure does not stop the script.
+Proc BackupRigSettings()
+    if FileCopy(rigSettingsFile$, rigSettingsBackup$, 1) = 1 then  '1 = replace the old backup
+        PrintLog("Backup of the rig settings file: %s\n", rigSettingsBackup$);
+    else
+        PrintLog("[ERROR] The backup of the rig settings file was NOT made: %s\n", rigSettingsBackup$);
+        Message("The backup of the rig settings file was NOT made:\n%s\n\nThe protocol continues.", rigSettingsBackup$);
+    endif;
 End

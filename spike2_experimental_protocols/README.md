@@ -31,8 +31,8 @@ the same folder and use the same `utils` files, but they are not described here 
    - Copy `machine_settings.template.txt` to `machine_settings.txt` in the same folder.
    - Fill in **each** value for this rig. A protocol stops at the start, with a message, if a
      value is missing or not valid. The Log window names the line.
-   - Git ignores `machine_settings.txt`, because each rig has its own. Keep a second copy of it
-     outside the repository.
+    - Git ignores `machine_settings.txt`, because each rig has its own. Each protocol start copies
+     the file to `C:\Users\Public\RaymondLabCode2_machine_settings_backup.txt`, if it has no error.
 3. Add a button for each protocol to the Spike2 Script bar:
    - In Spike2: **Script** menu > **Script Bar List** > **Add**.
    - Select the protocol scripts in `spike2_experimental_protocols\sine_protocols`
