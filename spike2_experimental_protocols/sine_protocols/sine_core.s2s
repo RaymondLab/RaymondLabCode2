@@ -78,8 +78,8 @@ var halfCycle := (sampleRate/chairFreq) / 2;
 var quarterCycle := halfCycle / 2;
 
 ' driftFix parameters
-var Kp            := 0.6;  'Proportional correction gain [default 0.6]
-var Ki            := 0.1;  'Integral correction gain [default 0.1]
+var Kp            := 0.5;  'Proportional correction gain [default 0.5]
+var Ki            := 0.04;  'Integral correction gain [default 0.04]
 var intErrorLimit := 0.3;  'Integral clamping limit [default 0.3]
 var htposIntError, hhposIntError;  'Cumulative (integral) error
 var prevBlockFlag%   := 0;  'Previous blockFlag% for transition detection
