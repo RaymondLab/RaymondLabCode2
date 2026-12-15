@@ -7,10 +7,16 @@
 '   .smr   the same channels, for the MATLAB tools
 '   _log.txt  the text of the Log view
 '
+' If the recording continued for more than cutMarginAfterEnd seconds after its last END text
+' marker, the member can end the saved files at that point (a check box, on by default).
+'
 ' This file needs: rootpath$ (system_functions.s2s), sampling_window% and ApplyStandardLayout()
 ' (sampling_window_config.s2s), and EnsureTempFolderExists%() (system_functions.s2s).
 ' Include it after these three files.
 ' ------------------------------------------------------------------------------
+
+' Time (s) that stays in the saved files after the last END text marker, if the member selects the cut
+const cutMarginAfterEnd := 5.0;
 
 ' Asks for the name and the place, then saves the recording of the sampling window.
 ' expType$ is the experiment type for the name (exp-<type>), for example "vorx2".
@@ -18,6 +24,8 @@
 Proc SaveRecording(expType$)
     var sessionID$, parent$, folder$, base$;
     var list%[1], nChans%, nSaved%, err%, fh%;
+    var endTime, cutSec, eTime;
+    var cut%;
 
     ' Is there a recording with data?
     if (sampling_window% <= 0) or (ViewKind(sampling_window%) <> 0) then
@@ -30,8 +38,15 @@ Proc SaveRecording(expType$)
         return;
     endif;
 
+    ' Is there time to cut after the last END text marker?
+    endTime := LastEndMarkerTime();
+    if (endTime >= 0) and (MaxTime() - endTime > cutMarginAfterEnd) then
+        cutSec := MaxTime() - endTime - cutMarginAfterEnd;  'The time that the cut removes
+        cut% := 1;                                          'The default is the cut
+    endif;
+
     ' The name and the place, from the member
-    sessionID$ := AskSessionID$(expType$);
+    sessionID$ := AskSessionID$(expType$, cutSec, cut%);
     if Len(sessionID$) = 0 then
         PrintLog("[WARNING] Save cancelled. The recording is open and NOT saved.\n");
         return;
@@ -55,11 +70,19 @@ Proc SaveRecording(expType$)
     endif;
     base$ := folder$ + "\\" + sessionID$;
 
-    ' Export all channels and the complete time range
+    ' Export all channels. The time range is the complete recording, or it ends at the cut
     View(sampling_window%);
     nChans% := ChanList(list%[]);      'Number of channels in the window, with the virtual channels
+    eTime := MaxTime();
+    docase
+        case cut% = 1 then
+            eTime := endTime + cutMarginAfterEnd;
+            PrintLog("Cut: the saved files end at %.1f s, %g s after the END marker. The recording has %.1f s.\n", eTime, cutMarginAfterEnd, MaxTime());
+        case cutSec > 0 then
+            PrintLog("No cut: the saved files hold the complete recording, with %.1f s after the END marker.\n", MaxTime() - endTime);
+    endcase;
     ExportChanList();                  'Clear the export list
-    ExportChanList(0, MaxTime(), -1);  '-1 = all channels
+    ExportChanList(0, eTime, -1);      '-1 = all channels
 
     err% := FileSaveAs(base$ + ".smrx", 0);  '0 = export to a new data file. The extension gives the file type
     if err% < 0 then
@@ -112,16 +135,27 @@ End
 
 ' Asks for the mouse name and gives the name of the recording (the session ID).
 ' The current view must be the sampled window. Gives an empty text if the member cancels.
-Func AskSessionID$(expType$)
+' If cutSec is more than 0, the dialog also has the check box for the cut after the END marker.
+' cut% gives the first state of the check box and gets its result (1 = cut).
+Func AskSessionID$(expType$, cutSec, &cut%)
     var mouse$;
     var ok% := 1;
+    var doCut% := cut%;
     var s%, m%, h%, d%, mon%, y%;
 
     while (ok% = 1) and (Len(mouse$) = 0) do
         DlgCreate("SAVE RECORDING");
         DlgString(1, "Mouse name (letters and digits only):", 30, "a-zA-Z0-9");
-        ok% := DlgShow(mouse$);
+        if cutSec > 0 then
+            DlgCheck(2, Print$("End the saved files %g s after the END marker (removes %.1f s)", cutMarginAfterEnd, cutSec));
+            ok% := DlgShow(mouse$, doCut%);
+        else
+            ok% := DlgShow(mouse$);
+        endif;
     wend;
+    if ok% = 1 then
+        cut% := doCut%;
+    endif;
     if ok% = 0 then
         return "";
     endif;
@@ -195,4 +229,24 @@ Proc SaveLog(path$)
     if err% < 0 then
         PrintLog("[ERROR] The Log was NOT saved: %s\n", Error$(err%));
     endif;
+End
+
+' Gives the time (s) of the last text marker with the text "END", or -1 if the recording has none.
+' The current view must be the time view of the recording.
+Func LastEndMarkerTime()
+    var list%[33], code%[4], i%;
+    var text$;
+    var t;
+    var found := -1;
+    ChanList(list%[], 32);  '32 = TextMark channels. Element 0 = the number of channels found
+    for i% := 1 to list%[0] do
+        t := LastTime(list%[i%], MaxTime() + 1, code%[], text$);  'Search backward from the end
+        while (t >= 0) and (text$ <> "END") do
+            t := LastTime(list%[i%], t, code%[], text$);
+        wend;
+        if t > found then
+            found := t;
+        endif;
+    next;
+    return found;
 End

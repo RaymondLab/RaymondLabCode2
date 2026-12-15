@@ -80,7 +80,9 @@ and chair feedback channels (`htpos`, `hhpos`, `htvel`, `hhvel`) cannot be `none
 6. **Wait** for `EXPERIMENT COMPLETE!` in the Log. You can type notes with **File Comments**
    at any time. The experiment continues while that dialog is open.
 7. **Quit.** This stops sampling and saves the recording:
-   - Type the name of the mouse (letters and digits only).
+   - Type the name of the mouse (letters and digits only). If the recording continued for more
+     than 5 s after the end of the run, the same dialog has a check box. With its tick, the saved
+     files end 5 s after the END marker. Remove the tick to keep the complete recording.
    - Select the folder in which the new session folder is made.
    - Confirm the name.
 
